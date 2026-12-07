@@ -22,6 +22,11 @@
 	fast = make lint              # run by the pre-commit hook; leave out to skip
 	fix = make fix                # formatter + linter auto-fix; leave out if none
 
+[review]
+	# The project's own CI checks a PR must pass before it can merge, by the name GitHub
+	# shows (e.g. "ci / test"). Repeatable. agt's pr-checks are always required.
+	# requiredCheck = ci / test
+
 [issue]
 	# issue-lint settings. Defaults shown.
 	# maxCriteria = 5

@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Required checks in the "agt: review" ruleset
+
+- "agt: review" requires `pr-checks / pr-size` and `pr-checks / pr-issue` (the names verified
+  on the sandbox: stub job / called job), accepted only from GitHub Actions (integration id
+  15368) so no other App can report them. `pr-checks / protected-paths` is not required.
+- The project's own CI checks are required by name from `.agentconfig`
+  (`review.requiredCheck`, repeatable), from any source: agt can't know which App reports
+  them. Setup reads them from the `.agentconfig` on the default branch, as it does the pin.
+- Not "strict" (the branch needn't be up to date with the base): a rebase on every merge would
+  cost a review round, since a push dismisses stale approvals.
+- Released as 0.1.1, because the stubs call `@v0.1`: requiring pr-checks before `v0.1` has
+  `pr-checks.yml` would block every merge.
+
 ## agt setup writes the workflow stubs; phase 3 done
 
 - `agt setup` commits `.github/workflows/agt-issue-lint.yml` (the `agt-` prefix keeps it

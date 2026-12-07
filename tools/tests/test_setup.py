@@ -165,15 +165,14 @@ def test_workflow_stub_calls_this_repos_workflow_at_the_pin():
     assert (here / ".github" / "workflows" / "issue-lint.yml").is_file()
 
 
-def test_project_pin_is_read_from_the_default_branch(api, gh):
-    on_file(api, ".agentconfig", "[agt]\n\tversion = 2.3.1  # pinned\n")
-    assert setup.project_pin(gh, "o/r", "main") == "2.3.1"
+def test_project_pin_is_read_from_agentconfig():
+    entry = {"content": b64("[agt]\n\tversion = 2.3.1  # pinned\n")}
+    assert setup.project_pin(entry) == "2.3.1"
 
 
-def test_project_without_agentconfig_gets_the_installed_pin(api, gh, monkeypatch):
+def test_project_without_agentconfig_gets_the_installed_pin(monkeypatch):
     monkeypatch.setattr(setup.version_check, "installed", lambda: "2.3.4")
-    on_file(api, ".agentconfig", None)
-    assert setup.project_pin(gh, "o/r", "main") == "2.3"
+    assert setup.project_pin(None) == "2.3"
 
 
 @pytest.mark.parametrize("text", ["[pr]\n\tmaxLines = 300\n", "[agt]\n\tversion = latest\n"])
@@ -181,8 +180,8 @@ def test_agentconfig_without_a_valid_pin_stops_setup_but_not_doctor(api, gh, tex
     api.on(f"GET {REPO}", Reply(body={"default_branch": "main"}))
     for _ in range(2):
         api.on(LABELS, Reply(body=WANTED))
-    on_file(api, ".agentconfig", text, reads=3)
-    assert setup.project_pin(gh, "o/r", "main") is None
+    on_file(api, ".agentconfig", text, reads=2)
+    assert setup.project_pin({"content": b64(text)}) is None
     with pytest.raises(setup.AgtError, match="no valid agt.version"):
         setup.run(gh, "o/r")
     api.on(f"GET {REPO}/rulesets?per_page=100", Reply(403, {"message": "Upgrade to GitHub Pro"}))
@@ -192,6 +191,15 @@ def test_agentconfig_without_a_valid_pin_stops_setup_but_not_doctor(api, gh, tex
     assert (
         "workflow stubs: unknown (no valid agt.version to pin them to)\n" in capsys.readouterr().out
     )
+
+
+def test_project_checks_come_from_agentconfig():
+    text = "[review]\n\trequiredCheck = ci / test\n\trequiredCheck = lint\n"
+    assert setup.agentconfig_values({"content": b64(text)}, "review.requiredCheck") == [
+        "ci / test",
+        "lint",
+    ]
+    assert setup.agentconfig_values({"content": b64("[pr]\n")}, "review.requiredCheck") == []
 
 
 def test_this_repos_issue_templates_match_the_packaged_ones():

@@ -111,3 +111,36 @@ def test_check_mode_reports_without_writing(api, gh, capsys):
 def test_check_mode_counts_unavailable_rulesets_as_a_problem(api, gh):
     api.on(LIST, Reply(403, {"message": "Upgrade to GitHub Pro or make this repository public."}))
     assert rulesets.ensure_rulesets(gh, "o/r", apply=False) is False
+
+
+# ----------------------------------------------------------- required checks
+
+
+def required(ruleset: dict) -> list[dict]:
+    rule = next(r for r in ruleset["rules"] if r["type"] == "required_status_checks")
+    return rule["parameters"]["required_status_checks"]
+
+
+def test_review_requires_agts_pr_checks_from_github_actions():
+    assert required(REVIEW) == [
+        {"context": "pr-checks / pr-size", "integration_id": rulesets.GITHUB_ACTIONS},
+        {"context": "pr-checks / pr-issue", "integration_id": rulesets.GITHUB_ACTIONS},
+    ]
+    assert "protected-paths" not in str(REVIEW)  # a flag for the lead, not a gate
+
+
+def test_project_checks_are_required_too_from_any_source():
+    review, owner = rulesets.wanted(["ci / test", "lint"])
+    assert required(review)[2:] == [{"context": "ci / test"}, {"context": "lint"}]
+    assert owner == OWNER
+    assert len(required(REVIEW)) == 2  # the constant is not changed
+
+
+def test_newly_configured_project_check_updates_the_ruleset(api, gh, capsys):
+    api.on(LIST, Reply(body=[as_github_returns(REVIEW, 1), as_github_returns(OWNER, 2)]))
+    api.on(f"GET {RS}/1", Reply(body=as_github_returns(REVIEW, 1)))
+    api.on(f"GET {RS}/2", Reply(body=as_github_returns(OWNER, 2)))
+    api.on(f"PUT {RS}/1", Reply(200, {}))
+    rulesets.ensure_rulesets(gh, "o/r", project_checks=["test"])
+    assert writes(api) == [(f"PUT {RS}/1", rulesets.wanted(["test"])[0])]
+    assert "ruleset agt: review: updated\n" in capsys.readouterr().out

@@ -5,15 +5,22 @@
 - "agt: only the owner merges": only repo admins (the owner) may update the branch, and only
   by merging a pull request. A separate ruleset because a bypass covers a whole ruleset.
 
-Required status checks join "agt: review" once the shared workflows exist (phase 3).
+"agt: review" also requires agt's pr-checks (reported by GitHub Actions) and the project's
+own CI checks named by review.requiredCheck in .agentconfig. protected-paths is not required:
+it flags work the lead must approve, which may then be merged.
 """
 
 from __future__ import annotations
+
+import copy
+from collections.abc import Sequence
 
 from agt import github
 from agt.steps import report
 
 ADMIN_ROLE = 5  # GitHub's RepositoryRole id for "admin"
+GITHUB_ACTIONS = 15368  # the GitHub Actions App: only it may report agt's checks
+AGT_CHECKS = ["pr-checks / pr-size", "pr-checks / pr-issue"]  # <stub job> / <called job>
 DEFAULT_BRANCH = {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}}
 RULESETS = [
     {
@@ -35,6 +42,15 @@ RULESETS = [
                     "required_review_thread_resolution": False,
                 },
             },
+            {
+                "type": "required_status_checks",
+                "parameters": {
+                    "strict_required_status_checks_policy": False,
+                    "required_status_checks": [
+                        {"context": c, "integration_id": GITHUB_ACTIONS} for c in AGT_CHECKS
+                    ],
+                },
+            },
         ],
     },
     {
@@ -50,6 +66,15 @@ RULESETS = [
 ]
 # GitHub's 403 message when a private repo's plan has no rulesets.
 NEEDS_PRO = "Upgrade to GitHub Pro"
+
+
+def wanted(project_checks: Sequence[str]) -> list[dict]:
+    """RULESETS with the project's own required checks added to "agt: review"."""
+    rulesets = copy.deepcopy(RULESETS)
+    for rule in rulesets[0]["rules"]:
+        if rule["type"] == "required_status_checks":
+            rule["parameters"]["required_status_checks"] += [{"context": c} for c in project_checks]
+    return rulesets
 
 
 def matches(have: dict, want: dict) -> bool:
@@ -68,7 +93,9 @@ def matches(have: dict, want: dict) -> bool:
     return all({k: have_rules[t].get(k) for k in p} == p for t, p in want_rules.items())
 
 
-def ensure_rulesets(gh: github.GitHub, repo: str, *, apply: bool = True) -> bool:
+def ensure_rulesets(
+    gh: github.GitHub, repo: str, *, project_checks: Sequence[str] = (), apply: bool = True
+) -> bool:
     path = f"/repos/{repo}/rulesets"
     try:
         listed = gh.paginate(path)
@@ -81,7 +108,7 @@ def ensure_rulesets(gh: github.GitHub, repo: str, *, apply: bool = True) -> bool
         raise
     ours = {r["name"]: r["id"] for r in listed if r.get("source_type") == "Repository"}
     ok = True
-    for want in RULESETS:
+    for want in wanted(project_checks):
         rid = ours.get(want["name"])
         if rid is None:
             state = "created"
