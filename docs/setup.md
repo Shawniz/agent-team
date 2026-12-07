@@ -10,6 +10,80 @@ Steps only the owner can do. Claude writes them here and stops to ask; it never 
 - [ ] Recommended: protect `main` with a ruleset: require a pull request and the `ci` checks
       (`check`) before merging.
 
+## Phase 4: GitHub Apps (one per role)
+
+Three Apps give the team its own identities: `lead`, `engineer`, `reviewer` (SPEC 10). Agents
+only ever get short-lived tokens; the keys stay in your keychain. For now install the Apps on
+`Shawniz/agent-team-sandbox` only; real projects come after phase 8.
+
+### 1. Create the three Apps
+
+For each role, at <https://github.com/settings/apps/new>:
+
+- [ ] **Name:** globally unique, e.g. `<you>-agt-lead`. The bot shows up as `<name>[bot]`.
+- [ ] **Homepage URL:** this repo's URL.
+- [ ] **Webhook:** untick *Active* (agt polls; no webhooks).
+- [ ] **Repository permissions** (leave everything else at *No access*; *Metadata: read* is
+      added automatically):
+
+      | App | Contents | Pull requests | Issues | Checks |
+      |---|---|---|---|---|
+      | lead | Read | Read | Read and write | Read |
+      | engineer | Read and write | Read and write | Read | Read |
+      | reviewer | Read | Read and write | Read | Read |
+
+      GitHub can't limit the reviewer to reviews only; its role keeps it to reviewing.
+- [ ] **Where can this GitHub App be installed?** *Only on this account*.
+- [ ] Create it, note the **App ID** (top of its *General* page), then *Generate a private
+      key*. A `.pem` file downloads.
+
+### 2. Store each key in the keychain
+
+The keychain returns a multi-line value hex-encoded, so store the key base64-encoded on one
+line. agt reads it with `security find-generic-password -s <item> -w` and decodes it.
+
+```sh
+security add-generic-password -U -a agt -s agt-lead -w "$(base64 -i ~/Downloads/<lead-file>.pem)"
+security add-generic-password -U -a agt -s agt-engineer -w "$(base64 -i ~/Downloads/<engineer-file>.pem)"
+security add-generic-password -U -a agt -s agt-reviewer -w "$(base64 -i ~/Downloads/<reviewer-file>.pem)"
+```
+
+- [ ] Check each one prints `-----BEGIN RSA PRIVATE KEY-----` (this prints only that line):
+      `security find-generic-password -s agt-lead -w | base64 -d | head -1`
+- [ ] Delete the downloaded `.pem` files (and empty the Trash). GitHub can generate a new key
+      at any time; delete the old one there when you do.
+
+### 3. Install each App on the sandbox
+
+- [ ] On each App's page: *Install App* → your account → *Only select repositories* →
+      `agent-team-sandbox`.
+- [ ] Note the **installation ID**: the number at the end of the page URL afterwards
+      (`https://github.com/settings/installations/<id>`).
+
+### 4. Write `~/.config/agt/apps.toml`
+
+IDs and keychain item names only, never a key:
+
+```toml
+[lead]
+app_id = 0              # App ID from step 1
+installation_id = 0     # from step 3
+keychain_item = "agt-lead"
+
+[engineer]
+app_id = 0
+installation_id = 0
+keychain_item = "agt-engineer"
+
+[reviewer]
+app_id = 0
+installation_id = 0
+keychain_item = "agt-reviewer"
+```
+
+- [ ] Then tell Claude. It runs `agt doctor Shawniz/agent-team-sandbox` (which checks the Apps
+      once phase 4 is built) and the live checks: a PR opened as the engineer bot, approved by
+      the reviewer bot.
 ## Phase 3
 
 - [ ] Protect release tags on `agent-team`: Settings → Rules → Rulesets → New tag ruleset,

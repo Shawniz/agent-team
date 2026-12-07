@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## GitHub App identity (phase 4)
+
+- **Keys in the keychain are stored base64-encoded on one line.** VERIFY in a throwaway
+  keychain (scratch file, not the login keychain): a multi-line PEM stored with
+  `security add-generic-password -w` comes back from `find-generic-password -w` hex-encoded;
+  a base64 line comes back unchanged and decodes to the identical PEM. agt decodes base64 and
+  fails if the result isn't a PEM key (no guessing between encodings). Steps: `docs/setup.md`.
+- **App tokens (JWT) are signed with `cryptography`**, agt's first runtime dependency (owner's
+  decision). The standard library has no RSA; `uv tool install` pulls it in.
+- **One installation token per `agt as` run**, limited to the project repo. Tokens expire after
+  1 hour, so a longer session loses access; refreshing for long sessions is left to the
+  launcher (phase 6) (owner's decision).
 ## Release refs: immutable vX.Y.Z, moving vX.Y
 
 - Each release is an annotated `vX.Y.Z` tag (never moved) plus a `vX.Y` tag moved to the
