@@ -32,6 +32,12 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - **One installation token per `agt as` run**, limited to the project repo. Tokens expire after
   1 hour, so a longer session loses access; refreshing for long sessions is left to the
   launcher (phase 6) (owner's decision).
+- **`agt.apps`** reads `~/.config/agt/apps.toml` (all three roles, positive integer IDs, a
+  keychain item name; anything else is an error), signs the JWT (`iat` 60 s back for clock
+  drift, 10 min in all), and mints the token with `repositories: [<name>]`. The bot's login
+  is `GET /app`'s slug + `[bot]`; its commit email `<id>+<login>@users.noreply.github.com`
+  uses `GET /users/<login>`. Live on the sandbox: all three roles minted a token
+  (`agt-team-lead[bot]`, `agt-team-engineer[bot]`, `agt-team-reviewer[bot]`).
 ## Release refs: immutable vX.Y.Z, moving vX.Y
 
 - Each release is an annotated `vX.Y.Z` tag (never moved) plus a `vX.Y` tag moved to the
