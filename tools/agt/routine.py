@@ -16,16 +16,7 @@ import re
 from agt import config, github, gitutil, issue_lint, paths, protected
 from agt.errors import AgtError
 
-ISSUE_ARG = re.compile(r"(?:([\w.-]+/[\w.-]+)#)?(\d+)")
 PLANNED_FILE = re.compile(r"([\w./-]+)\s+~?\d+\b")
-
-
-def parse_issue(arg: str) -> tuple[str, int]:
-    """(owner/name, number); a bare number is in the origin remote's repo."""
-    m = ISSUE_ARG.fullmatch(arg)
-    if not m:
-        raise AgtError(f"issue must be a number or owner/name#number, not {arg!r}", code=2)
-    return m.group(1) or gitutil.github_repo(), int(m.group(2))
 
 
 def planned_files(size_estimate: str) -> list[str]:
@@ -75,5 +66,5 @@ def main(argv: list[str], prog: str = "agt routine") -> int:
     parser.add_argument("issue", help="issue number, or owner/name#number")
     parser.add_argument("--paths", nargs="+", metavar="file", help="the files the change touches")
     args = parser.parse_args(argv)
-    repo, number = parse_issue(args.issue)
+    repo, number = gitutil.issue_ref(args.issue)
     return run(github.GitHub(github.token()), repo, number, args.paths)
