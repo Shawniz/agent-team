@@ -1,0 +1,50 @@
+name: Bug
+description: Something that worked, or should work, is broken.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill in what you know. `draft-issue` adds evidence, criteria and a size estimate before anyone builds it.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: At most 3 sentences. What is broken and who it affects.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: A numbered list someone else can follow exactly.
+      placeholder: |
+        1. Log in as ...
+        2. Go to ...
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+      description: Exact error message, output or screenshot.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Optional. Logs, links, or file:line references.
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: Optional. "Given ..., when ..., then ..." one per line.
+      placeholder: "- [ ] Given ..., when ..., then ..."

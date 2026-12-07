@@ -1,0 +1,103 @@
+---
+name: "draft-issue"
+description: "Write or improve a GitHub issue to the team's ready standard: evidence, reproduction, precise acceptance criteria, size. Use when someone plans, describes or logs an issue, asks to triage or improve one, or an agent is asked to file issues such as a PR's Follow-ups."
+---
+
+# Draft an issue
+
+Pipeline: **draft-issue** (write the issue) → `issue-lint` (deterministic check) → **work-issue** (build it). This skill's one job is the issue. It never designs or builds.
+
+The aim is an issue that is right first time: precise enough that two engineers would build the same thing and agree on when it's done, and small enough to become one readable PR. A good draft needs no later scoping step.
+
+The standard is the team template (`tools/agt/templates/issue.md` in agent-team), checked by `issue-lint`. `issue-lint` checks **structure**; you are responsible for **truth and precision**. A body can pass lint and still be wrong. If `issue-lint` is not found, stop and tell the human to install agent-tools.
+
+## Modes
+
+- **New, with a person:** someone is planning or describing an issue with you.
+- **New, from an agent:** an agent has been asked to file issues, e.g. from a PR's **Follow-ups** (`gh pr view <PR> --json body`), a review, or a list.
+- **Improve #N:** bring an existing issue up to standard (filed through a GitHub form, old backlog, or `needs-info` once its questions are answered). Same steps; you edit the issue instead of creating one.
+
+## Outcomes
+
+Every run ends with one outcome per issue:
+
+- **READY:** passes `issue-lint` in full. Label `ready`.
+- **NEEDS INFO:** only a person can answer what's missing. Passes `issue-lint --stage draft`, with the blocking questions listed. Label `needs-info`.
+- **SPLIT:** too big for one PR. Becomes 2-5 sub-issues, each READY or NEEDS INFO.
+- **DUPLICATE:** an open issue already covers it.
+
+## Rules
+
+- **One problem per issue.** Several problems become several issues; say so.
+- **Problem, not solution.** A suggested solution is one line under Evidence (`Suggested by <who>: ...`), never the goal.
+- **Don't invent.** Never make up criteria, numbers, steps or causes. What only a person can answer becomes an open question.
+- **Short.** Title at most 72 characters, saying what is wrong or missing ("Profile save returns 500 for emoji names", not "Bug in profile"). Problem at most 3 sentences.
+- Drafts go in **DRAFTS** = `$(git rev-parse --git-dir)/drafts` (`mkdir -p` it). Git never tracks or shows it, so no files are left in the working tree.
+
+## 1. Gather
+
+- **With a person:** let them describe it, then classify: **bug** (something that worked or should work is broken) or **feature** (something new or changed). Look up everything you can in the code yourself. Then ask, in one round of at most 3 questions, only what you can't find out: usually how to reproduce and what they expected (bug), or who needs it and what they can't do today (feature).
+- **From an agent:** collect each item and the evidence that came with it (`file:line`, error text, source PR). Items without evidence (hunches, style preferences) are listed in your output, not filed.
+- **Improve #N:** `gh issue view <N> --comments`. Note what the reporter actually asked for, in their words, and any answers given since.
+
+Record the commit you are working against: `git rev-parse --short origin/HEAD`.
+
+## 2. Duplicates
+
+Search with 2-3 different keyword sets: `gh issue list --state all --search "<keywords>"` and `gh pr list --state all --search "<keywords>"`. A true duplicate of an open issue (same problem, same expected outcome) → **DUPLICATE**: go to step 8. Anything related goes in **Related** with one line on how.
+
+## 3. Evidence
+
+- Every claim about current behaviour goes in **Evidence** with a `file:line` reference at the recorded commit, or a link (log, dashboard, error tracker), or its source ("Reported by <who> in <where>", "Found in PR #<N>"). No source means it's an assumption, not evidence.
+- **Bugs:** reproduce on current `main` with a test, script or CLI command (never against production or real user data). Record exact numbered steps, expected and actual output (exact error text). If you can't reproduce it, that's **NEEDS INFO**, asking the reporter for what's missing. Delete any scratch files afterwards.
+- **Features:** cite where the change would live and the closest existing feature to copy.
+- **Assumptions:** low-risk inferences go under **Assumptions**, each with its basis. If being wrong would change a criterion, the design or the size, it's an open question instead.
+
+## 4. Problem and acceptance criteria
+
+- **Problem:** at most 3 sentences. What is wrong or missing, and who it affects.
+- **Acceptance criteria:** 1-5 items, each `- [ ] Given <state>, when <action>, then <observable result>.`
+  - Observable from outside: UI, API response, CLI output, stored data, emitted event or log line. Not implementation ("uses a cache").
+  - Any quality word (fast, reliable, small...) comes with a number and unit.
+  - Include the main failure case when there is one (bad input, timeout, permission denied).
+  - Each must be checkable by a test; `work-issue` maps every criterion to at least one.
+  - Self-check: could two engineers disagree on whether it's met? If yes, rewrite it.
+- **Out of scope:** what this won't do, especially nearby things a reader might expect. "None" if nothing.
+- In improve mode, keep the reporter's intent. If you narrow, widen or change what they asked for, say so in step 7.
+
+## 5. Open questions
+
+Only for things a person must decide or know: `- [ ] <question> (blocks: <what it would change>)`. Don't answer them yourself or turn them into assumptions to reach READY. Any unticked question means **NEEDS INFO**. Tick one (`- [x] ... Answer: ... (<where answered>)`) only when a human has answered it.
+
+## 6. Size
+
+1. Budget: `git config -f .agentconfig --get pr.maxLines` (default 500). Counts added + deleted lines, tests included, lockfiles and generated files excluded.
+2. Anchor: `gh pr list --state merged --search "<area keywords>" --json number,title,additions,deletions --limit 10`. Pick the closest PR and note its size.
+3. Estimate per file, tests included, rounded up: `~<N> lines (tests included): <file> <n>, ... Anchored to: #<PR> (<size> lines).`
+4. At 80% of the budget or more → **SPLIT**: 2-5 sub-issues, each mergeable on its own and leaving `main` working (use the code's real seams, not feature flags unless the codebase already does), each drafted in full through steps 3-7, each stating its dependency ("after #A" or "independent"). A preparatory refactor that makes the real change small is often the best first one.
+
+## 7. Draft, lint, present
+
+1. Write the body to `DRAFTS/issue-<slug>.md` from the template. Delete the bug-only sections for features.
+2. Run `issue-lint --file <draft> --type <bug|feature> --title "<title>"` and fix until it passes. If the only failures are unresolved open questions, the outcome is NEEDS INFO: then `issue-lint --file <draft> --stage draft ...` must pass instead.
+3. Present on one screen: outcome, title and body, and in improve mode 1-3 lines on what changed from the original and why.
+
+## 8. File or update
+
+**Who approves:**
+- With a person: wait for a yes (re-lint after any edits).
+- From an agent: file without asking only when a human asked for the filing (e.g. "file the follow-ups from PR #123"); otherwise show the drafts and wait. At most 5 issues per run; list the rest as drafts. Add the `agent-filed` label.
+
+**New issue:** `gh issue create --title "..." --body-file <draft> --label <bug|enhancement> --label <ready|needs-info> [--label agent-filed]`.
+
+**Improve #N:** first post the original as a comment (`Original report:` then every line quoted with `> `), then `gh issue edit <N> --title "..." --body-file <draft> --remove-label needs-triage --add-label <ready|needs-info>` (remove `needs-info` too when it becomes ready).
+
+**Then, by outcome:**
+- READY: run `issue-lint <N>` on the posted issue; it must pass.
+- NEEDS INFO: `gh issue comment <N>` to the reporter with only the blocking questions, each with why it matters.
+- SPLIT: create each sub-issue the same way, with `Part of #<parent>`; post a checklist of them on the parent.
+- DUPLICATE: comment on the new item (or tell the person) with the existing issue and what makes it the same. Close only if a human says so.
+
+When filing from a PR, comment on the PR with the issues created. If a label doesn't exist, retry without it and report which was missing; don't create labels unasked.
+
+End with the issue URL(s), each with its outcome. For READY issues, say they can be built with `/work-issue <N>`.

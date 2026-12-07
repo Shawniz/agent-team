@@ -1,0 +1,39 @@
+# Copy to .agentconfig at the repo root and commit it. git-config format.
+# Every key is optional; defaults are shown.
+
+[agt]
+	version = 0.1                 # required: the agt version this project uses (X.Y or X.Y.Z)
+
+[protected]
+	# Changes here need the lead's approval. Adding any replaces the default list
+	# (migrations/, auth/, infra/, .github/, dependency manifests and lockfiles).
+	# path = migrations/*
+	# path = */migrations/*
+
+[pr]
+	maxLines = 500
+	# base = origin/main          # default: origin/HEAD, then main, then master
+	# Adding any exclude replaces the default list (lockfiles, *.min.js, *.snap).
+	# exclude = *.lock
+	# exclude = docs/generated/*
+
+[check]
+	command = make check          # full suite: tests, lint, type check
+	fast = make lint              # run by the pre-commit hook; leave out to skip
+	fix = make fix                # formatter + linter auto-fix; leave out if none
+
+[issue]
+	# issue-lint settings. Defaults shown.
+	# maxCriteria = 5
+	# maxProblemSentences = 3
+	# maxTitle = 72
+	# requireGivenWhenThen = true
+	# requireEvidence = true
+	# vagueWord = synergy           # add a word to the banned list (repeatable)
+	# allowWord = simple            # remove a word from the banned list (repeatable)
+
+[cleanup]
+	# Ignored paths wt-done may delete with the worktree.
+	# Adding any replaces the default list (.venv/, __pycache__/, node_modules/, ...).
+	# allowIgnored = .venv/
+	# allowIgnored = __pycache__/

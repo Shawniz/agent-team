@@ -1,0 +1,7 @@
+# agt settings for this repo (git-config format). See tools/templates/agentconfig.
+[agt]
+	version = 0.1
+[check]
+	command = uv run ruff format --check . && uv run ruff check . && uv run pytest -q
+	fast = uv run ruff format --check . && uv run ruff check .
+	fix = uv run ruff format . && uv run ruff check --fix .

@@ -1,0 +1,217 @@
+"""agt setup: configure a project repo idempotently (labels, files; the ruleset later)."""
+
+import base64
+from pathlib import Path
+
+import pytest
+from fakeapi import Reply
+
+from agt import github, setup
+
+REPO = "/repos/o/r"
+LABELS = f"GET {REPO}/labels?per_page=100"
+
+
+def label(name: str, color: str, description: str) -> dict:
+    return {"name": name, "color": color, "description": description}
+
+
+WANTED = [label(*spec) for spec in setup.LABELS]
+
+
+@pytest.fixture
+def gh(api):
+    api.on(f"GET {REPO}", Reply(body={"full_name": "o/r", "default_branch": "main"}))
+    return github.GitHub("t", api_url=api.url, sleep=lambda s: None)
+
+
+def writes(api) -> list[tuple[str, object]]:
+    return [(r["route"], r["body"]) for r in api.requests if not r["route"].startswith("GET")]
+
+
+def test_creates_missing_labels(api, gh, capsys):
+    api.on(LABELS, Reply(body=[label("bug", "d73a4a", "Something isn't working")]))
+    for w in WANTED:
+        api.on(f"POST {REPO}/labels", Reply(201, w))
+    setup.ensure_labels(gh, "o/r")
+    assert writes(api) == [(f"POST {REPO}/labels", w) for w in WANTED]
+    out = capsys.readouterr().out
+    for w in WANTED:
+        assert f"label {w['name']}: created\n" in out
+
+
+def test_second_run_changes_nothing(api, gh, capsys):
+    api.on(LABELS, Reply(body=WANTED))
+    setup.ensure_labels(gh, "o/r")
+    assert writes(api) == []
+    assert capsys.readouterr().out.count(": unchanged\n") == len(WANTED)
+
+
+def test_wrong_color_description_or_case_is_corrected(api, gh, capsys):
+    stale = [dict(w) for w in WANTED]
+    stale[0]["color"] = "ffffff"
+    stale[1]["description"] = "old"
+    stale[2]["name"] = stale[2]["name"].upper()
+    api.on(LABELS, Reply(body=stale))
+    for i in range(3):
+        api.on(f"PATCH {REPO}/labels/{stale[i]['name']}", Reply(200, WANTED[i]))
+    setup.ensure_labels(gh, "o/r")
+    assert writes(api) == [
+        (
+            f"PATCH {REPO}/labels/{stale[i]['name']}",
+            {"new_name": w["name"], "color": w["color"], "description": w["description"]},
+        )
+        for i, w in enumerate(WANTED[:3])
+    ]
+    assert capsys.readouterr().out.count(": updated\n") == 3
+
+
+def test_labels_with_colons_are_url_quoted(api, gh):
+    assert setup.label_path("o/r", "in-progress:eng-1") == f"{REPO}/labels/in-progress%3Aeng-1"
+
+
+def test_missing_repo_is_reported(api):
+    gh = github.GitHub("t", api_url=api.url, sleep=lambda s: None)
+    with pytest.raises(github.GitHubError, match=f"GitHub GET {REPO}: 404 Not Found"):
+        setup.run(gh, "o/r")
+
+
+def test_repo_must_be_owner_slash_name(run_tool, repo):
+    r = run_tool("agt", "setup", "just-a-name")
+    assert r.returncode == 2
+    assert "owner/name" in r.stderr
+
+
+# ------------------------------------------------------------------ files
+
+CONTENTS = f"{REPO}/contents"
+
+
+def b64(text: str) -> str:
+    return base64.b64encode(text.encode()).decode()
+
+
+def on_file(api, path: str, text: str | None) -> None:
+    """GitHub's contents reply for `path` on main: the file, or 404 if text is None."""
+    reply = (
+        Reply(404, {"message": "Not Found"})
+        if text is None
+        else Reply(body={"sha": f"sha-{path}", "content": b64(text)[:20] + "\n" + b64(text)[20:]})
+    )
+    api.on(f"GET {CONTENTS}/{path}?ref=main", reply)
+
+
+def test_missing_file_is_created_on_the_default_branch(api, gh, capsys):
+    on_file(api, ".github/ISSUE_TEMPLATE/bug.yml", None)
+    api.on(f"PUT {CONTENTS}/.github/ISSUE_TEMPLATE/bug.yml", Reply(201, {}))
+    setup.ensure_file(gh, "o/r", "main", ".github/ISSUE_TEMPLATE/bug.yml", "x: 1\n", True)
+    assert writes(api) == [
+        (
+            f"PUT {CONTENTS}/.github/ISSUE_TEMPLATE/bug.yml",
+            {
+                "message": "agt setup: add .github/ISSUE_TEMPLATE/bug.yml",
+                "content": b64("x: 1\n"),
+                "branch": "main",
+            },
+        )
+    ]
+    assert capsys.readouterr().out == "file .github/ISSUE_TEMPLATE/bug.yml: created\n"
+
+
+def test_same_file_is_unchanged(api, gh, capsys):
+    on_file(api, "a.yml", "x: 1\n")
+    setup.ensure_file(gh, "o/r", "main", "a.yml", "x: 1\n", True)
+    assert writes(api) == []
+    assert capsys.readouterr().out == "file a.yml: unchanged\n"
+
+
+def test_different_template_is_updated_with_its_sha(api, gh, capsys):
+    on_file(api, "a.yml", "old\n")
+    api.on(f"PUT {CONTENTS}/a.yml", Reply(200, {}))
+    setup.ensure_file(gh, "o/r", "main", "a.yml", "new\n", True)
+    assert writes(api)[0][1] == {
+        "message": "agt setup: update a.yml",
+        "content": b64("new\n"),
+        "branch": "main",
+        "sha": "sha-a.yml",
+    }
+    assert capsys.readouterr().out == "file a.yml: updated\n"
+
+
+def test_existing_agentconfig_is_never_overwritten(api, gh, capsys):
+    on_file(api, ".agentconfig", "[pr]\n\tmaxLines = 300\n")
+    setup.ensure_file(gh, "o/r", "main", ".agentconfig", "other\n", False)
+    assert writes(api) == []
+    assert capsys.readouterr().out == "file .agentconfig: exists, left as is\n"
+
+
+def test_other_errors_are_not_treated_as_missing(api, gh):
+    api.on(f"GET {CONTENTS}/a.yml?ref=main", Reply(403, {"message": "Forbidden"}))
+    with pytest.raises(github.GitHubError, match="403 Forbidden"):
+        setup.ensure_file(gh, "o/r", "main", "a.yml", "x\n", True)
+
+
+def test_agentconfig_pins_the_installed_major_minor(monkeypatch):
+    monkeypatch.setattr(setup.version_check, "installed", lambda: "2.3.4")
+    text = setup.file_content("agentconfig")
+    assert "\tversion = 2.3  " in text
+    assert text.count("version = ") == 1
+
+
+def test_this_repos_issue_templates_match_the_packaged_ones():
+    here = Path(__file__).resolve().parents[2] / ".github" / "ISSUE_TEMPLATE"
+    names = sorted(p.name for p in here.iterdir())
+    assert names == ["bug.yml", "config.yml", "feature.yml"]
+    for name in names:
+        assert (here / name).read_text() == setup.file_content(f"ISSUE_TEMPLATE/{name}")
+
+
+def test_run_with_everything_in_place_writes_nothing(api, gh, capsys):
+    api.on(LABELS, Reply(body=WANTED))
+    for path, template, _ in setup.FILES:
+        on_file(api, path, setup.file_content(template))
+    rulesets = [
+        {**r, "id": i, "source_type": "Repository"} for i, r in enumerate(setup.rulesets.RULESETS)
+    ]
+    api.on(f"GET {REPO}/rulesets?per_page=100", Reply(body=rulesets))
+    for r in rulesets:
+        api.on(f"GET {REPO}/rulesets/{r['id']}", Reply(body=r))
+    setup.run(gh, "o/r")
+    assert writes(api) == []
+    out = capsys.readouterr().out.splitlines()
+    assert out[0] == "Setting up o/r (default branch main)"
+    assert out[-len(setup.FILES) - 2 : -2] == [f"file {p}: unchanged" for p, _, _ in setup.FILES]
+    assert out[-2:] == [f"ruleset {r['name']}: unchanged" for r in setup.rulesets.RULESETS]
+
+
+# ------------------------------------------------------------ check mode (agt doctor)
+
+
+def test_check_mode_reports_labels_without_writing(api, gh, capsys):
+    stale = [dict(w) for w in WANTED[1:]]
+    stale[0]["color"] = "ffffff"
+    api.on(LABELS, Reply(body=stale))
+    assert setup.ensure_labels(gh, "o/r", apply=False) is False
+    assert writes(api) == []
+    out = capsys.readouterr().out
+    assert "label needs-triage: missing\n" in out
+    assert "label needs-info: differs\n" in out
+    assert "label ready: ok\n" in out
+
+
+def test_check_mode_reports_files_without_writing(api, gh, capsys):
+    on_file(api, "a.yml", None)
+    on_file(api, "b.yml", "old\n")
+    on_file(api, "c.yml", "same\n")
+    on_file(api, ".agentconfig", "theirs\n")
+    results = [
+        setup.ensure_file(gh, "o/r", "main", "a.yml", "new\n", True, apply=False),
+        setup.ensure_file(gh, "o/r", "main", "b.yml", "new\n", True, apply=False),
+        setup.ensure_file(gh, "o/r", "main", "c.yml", "same\n", True, apply=False),
+        setup.ensure_file(gh, "o/r", "main", ".agentconfig", "ours\n", False, apply=False),
+    ]
+    assert results == [False, False, True, True]
+    assert writes(api) == []
+    assert capsys.readouterr().out == (
+        "file a.yml: missing\nfile b.yml: differs\nfile c.yml: ok\nfile .agentconfig: ok\n"
+    )

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Pre-commit hook: block commits from the wrong branch/worktree, then run the
+# fast checks. Commits in the main checkout pass the branch guard untouched.
+# Uses the agt aliases on PATH (install: uv tool install agt).
+set -euo pipefail
+wt-check --commit >/dev/null || { wt-check --commit; exit 1; }
+run-checks --fast

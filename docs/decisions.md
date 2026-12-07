@@ -1,0 +1,244 @@
+# Decisions and VERIFY log
+
+Newest first. Each entry: date, decision or VERIFY result, and why.
+
+## agt doctor is setup in check mode; phase 2 done
+
+- `doctor` runs every `setup` step with `apply=False` (report `missing` / `differs` / `ok`,
+  write nothing), so what "configured" means lives only in setup and rulesets. On top it
+  checks what setup can't fix: tools on PATH (`git`, `gh`, `claude`, `codex`) and that the
+  project's `.agentconfig` pins this agt (`version_check.matches`, shared with
+  `version-check`). Apps and keys join in phase 4. A missing ruleset on a private repo
+  without Pro counts as a problem: merges aren't enforced.
+- Phase 2 "done when", verified on the sandbox:
+  - `agt setup` run again changed nothing, and `agt doctor` printed `doctor: clean` (exit 0).
+  - A hand-changed label color made doctor exit 1 (`label ready: differs`); setup fixed it,
+    and doctor was clean again.
+  - Read-only on the private `agent-team`: labels missing, rulesets unavailable (no Pro).
+
+## Rulesets on the default branch (agt setup)
+
+- **Two rulesets**, because a bypass covers a whole ruleset. "agt: review" (PR with 1
+  approving review, stale approvals dismissed, no force-push or deletion) has no bypass at
+  all. "agt: only the owner merges" (`update` rule) is bypassed by the admin role, and only
+  via pull requests.
+- **Required status checks are left out** until the shared workflows exist (phase 3):
+  requiring a check nothing reports would block every merge.
+- **Matching** compares only the fields agt sets. GitHub adds defaults to `pull_request`
+  parameters (`required_reviewers`, `allowed_merge_methods`, ...) and drops default ones
+  (`update` comes back without parameters, so agt sends none). Other rulesets are left alone.
+- **Private repo without Pro:** setup prints "rulesets: unavailable ... merges are NOT
+  enforced" and goes on; any other 403 is an error.
+- **Limitation:** with the rulesets on, setup can no longer commit a changed issue form
+  directly (GitHub answers 409). Writing through a PR is left for when the forms change.
+- VERIFY on the sandbox:
+  - Rulesets made by hand from the same JSON read as unchanged.
+  - Deleted ones were created, and a disabled one was re-enabled; the next run changed nothing.
+  - A direct commit to `main` was refused (409).
+  - With the review ruleset switched off, the owner merged a PR under "only the owner merges".
+  - Still VERIFY: that a non-admin (an App) *cannot* merge needs a second identity (phase 4).
+
+## 2026-12-05 agt setup writes the issue forms and .agentconfig; templates live in the package
+
+- **Templates moved** from `tools/templates/` (SPEC 3 layout) to `tools/agt/templates/`.
+  `setup` runs anywhere against `owner/name`, so it must write the files of the *installed*
+  agt (matching the project's pin), not of some checkout; only the `agt/` folder goes into
+  the wheel (checked with `uv build`). The issue forms are in the package too; this repo's
+  `.github/ISSUE_TEMPLATE/` is kept identical by a test.
+- **Writes go through the contents API** to the default branch, one commit per file. That
+  works only before the ruleset (next PR) blocks direct pushes; setup will order them so.
+- **Issue forms are team-owned:** updated when they differ. **`.agentconfig` is the
+  project's:** created with `agt.version` = the installed X.Y, never overwritten.
+- VERIFY done on the sandbox: the first run created the 3 forms and `.agentconfig`; the second
+  reported all unchanged. A hand-edited `bug.yml` was updated back; a hand-edited
+  `.agentconfig` was left as is.
+
+## 2026-12-05 agt routine: what each condition reads
+
+- **ready:** the issue's labels, case-insensitive (as GitHub matches labels).
+- **Within budget:** the total in the issue's Size estimate ("~N lines"), parsed with
+  issue-lint's section parser and pattern, against issue-lint's budget (`pr.maxLines`). No total
+  means not routine.
+- **Planned files:** `--paths`, else the `<file> <n>` entries in the Size estimate (the template
+  asks for them). With neither, not routine: the protected and dependency checks need files.
+- **No dependencies:** no planned file matches `DEPENDENCY_FILES` (manifests and lockfiles).
+  This is checked on its own, so a project's `protected.path` (which replaces the defaults)
+  can't switch it off. It fails closed: editing `pyproject.toml` for ruff config is also "not
+  routine", and the lead decides.
+- **No protected paths:** `agt protected`'s matcher on the remaining files.
+
+Live run on the sandbox (issue #1, since closed): ROUTINE with `ready` and a 120-line estimate;
+NOT ROUTINE for `--paths pyproject.toml migrations/1.sql` and after removing `ready`.
+
+## 2026-12-05 Pin check skips install and setup; main was red after #15
+
+Resolving the #15 conflict dropped `UNPINNED` from `cli.py`, so every command failed with a
+`NameError` (CI on `main` failed from #15 on; #15 merged before its CI run finished). Restored,
+and `install` and `setup` now skip the pin check too: neither acts on the project in the current
+folder (`setup` takes `owner/name`), so that folder's pin is irrelevant to them. A required
+`check` status (docs/setup.md, ruleset) would have blocked the merge.
+
+## 2026-12-05 VERIFY: agt setup labels are idempotent (sandbox)
+
+`agt setup Shawniz/agent-team-sandbox`, run twice: the first run created `needs-triage`,
+`needs-info`, `ready`, `agent-filed` and `needs-owner`; the second reported all five
+`unchanged` and made no writes. Labels match case-insensitively (as GitHub does) and existing
+ones are corrected in place (`PATCH` with `new_name`); other labels are left alone.
+`in-progress:<engineer>` labels are made by `agt claim` (phase 6), not by setup.
+
+## 2026-12-04 VERIFY: skill folders; agt install
+
+- Claude Code: personal skills are `~/.claude/skills/<name>/SKILL.md`
+  (https://code.claude.com/docs/en/skills).
+- Codex: the docs disagree (`~/.agents/skills` on developers.openai.com/codex/skills,
+  `~/.codex/skills` in the create-skill guide). Tested on Codex CLI 0.172.0: a probe skill in
+  each folder appeared in `codex debug prompt-input`, so both are read. `agt install` uses the
+  documented `~/.agents/skills`. The probes were removed afterwards.
+- `agt install` symlinks each `team/skills/<name>` into both folders, so pulling the checkout
+  updates the skills. It never overwrites an existing folder; it reports a CONFLICT and exits 1
+  after linking the rest. It prints the `wt.sh` source line rather than editing `~/.zshrc`.
+- Skills are validated first: `name` must equal the folder name, `description` must be set,
+  and an unquoted value containing `: ` is rejected (invalid YAML; a strict parser would drop
+  the skill). `work-issue`'s description was unquoted with `: `; it is now quoted (no wording
+  change; the skill itself is revised in phase 5).
+- `agt install` is not run on the owner's machine by Claude; it is step 5 of `docs/setup.md`.
+## 2026-12-04 Version pin and protected paths
+
+- `agt.version` pin: `X.Y` accepts any installed `X.Y.*` (releases are tagged `vX.Y`);
+  `X.Y.Z` must match exactly. Every command except `version-check` checks the pin first and
+  refuses on a mismatch, printing the `uv tool install` line that fixes it.
+- No pin: `agt version-check` fails ("not pinned"), but other commands still run. Refusing
+  everything in an unpinned repo would break repos that only use `.agentconfig` for checks;
+  `agt doctor` will report the missing pin. This repo now pins `0.1`.
+- `protected.path` globs use the same matching as `pr.exclude` (`agt.paths.first_match`: path
+  or basename, `*` crosses `/`). Defaults when none are configured: migrations, auth and infra
+  directories (top level or nested), `.github/`, and common dependency manifests and
+  lockfiles. Configuring any `protected.path` replaces the defaults, like the other list keys.
+- New commands are `agt <name>` only; console-script aliases are kept for the five legacy
+  names (SPEC 5).
+## 2026-12-04 VERIFY: conditional requests are free
+
+Live, read-only, against `Shawniz/agent-team-sandbox`: a repeated `GET /repos/{o}/{r}/labels`
+with `If-None-Match` returned `304`, and `X-RateLimit-Remaining` was unchanged (4984 before
+and after). The client returns the remembered body for a 304.
+
+## 2026-12-04 GitHub client (SPEC 5.4)
+
+- `agt.github.GitHub` is the only code that calls the GitHub API. It uses the standard library
+  (`urllib`), so `agt` keeps zero runtime dependencies.
+- Token: `GH_TOKEN`, then `GITHUB_TOKEN`, then `gh auth token`. It's never printed. Phase 2
+  runs as the owner; App identities replace this in phase 4.
+- Rate limits: an exhausted quota (`X-RateLimit-Remaining: 0`) makes the next request wait for
+  the reset. 403/429 responses are retried after `Retry-After`, after the reset time, or with a
+  60 s × 2^n backoff for secondary limits, at most 3 times. Other 403s fail at once.
+- ETags are kept in memory per client. A persistent cache is added with the watcher (phase 6).
+- `issue-lint <N>` and `wt-done` still use the `gh` CLI; moving them over is follow-up work.
+
+## 2026-12-04 Rulesets need GitHub Pro or a public repo
+
+`GET /repos/{o}/{r}/rulesets` on the private `agent-team` and `agent-team-sandbox` returns
+403 "Upgrade to GitHub Pro or make this repository public". Owner's decision: make the
+sandbox public so `agt setup`'s ruleset code can be built and verified. For real projects,
+`agt doctor` reports "merge not enforced" until the owner chooses Pro or public.
+
+## 2026-12-04 tools/legacy deleted; one-time exception to the 500-line limit
+
+The legacy scripts were 687 lines (bash commands, `common.sh`, `issue-lint`, hook, README),
+removed in one PR of deletions only. The owner approved this as a one-time exception to the
+500-line PR limit (it would otherwise take two PRs) because pure removal needs no line-by-line
+review. Behaviour is covered by the ported tests; parity results are recorded below.
+
+## 2026-12-04 Legacy retired from the tests
+
+- Parity is recorded below for every command. After the files moved, the `AGT_IMPL=legacy`
+  switch was removed from the tests, and the two intended-difference tests now assert only the
+  `agt` behaviour.
+- `test_issue_lint.py` moved to `tools/tests/` and is now formatted and linted like other code.
+  Four lines over 100 chars were split without changing behaviour: three inside fixture
+  strings with a backslash continuation, one as implicit string concatenation. Checked: the
+  fixture constants are byte-identical and the same 28 tests exist.
+- Moved: `wt.sh` → `tools/shell/`, `issue.md` and `example.agentconfig` → `tools/templates/`
+  (the latter as `agentconfig`), issue forms → `.github/ISSUE_TEMPLATE/` (now active on this
+  repo; phase 3 copies them into projects).
+- `wt.sh` is tested in bash and zsh (zsh is the owner's shell; CI installs it).
+
+## 2026-12-04 Parity: wt-done
+
+`tools/tests/test_wt_done.py` (15 tests) passes with `AGT_IMPL=legacy` (bash 5.3.20) and against
+`agt`, using a local bare `origin` and a fake `gh`. All 57 characterization tests pass against
+legacy. Intended difference: when `git fetch` fails, legacy (`|| true`) said nothing; the port
+prints `warning: could not fetch <branch> from origin: ...` on stderr. Checks and exit code are
+unchanged: it still compares against the last known `origin/<branch>`.
+
+## 2026-12-04 Parity: pr-size
+
+`tools/tests/test_pr_size.py` (10 tests) passes with `AGT_IMPL=legacy` (GNU bash 5.3.20 from
+Homebrew) and against `agt`. All 42 characterization tests also pass against legacy on bash 5.
+Intended differences:
+- Unknown `--base` ref: legacy ignores git's failure (process substitution) and reports
+  `0 lines changed ... OK`, exit 0. The port fails with `error: git diff --numstat ... failed`.
+  A size gate that passes on a broken ref is a silent fallback.
+- `--base` with no value: legacy dies with bash's "unbound variable" (exit 1); the port prints
+  `error: --base needs a ref` (exit 1).
+- Ties in the top-10 list are ordered by path, compared byte by byte. `sort -rn` breaks ties
+  using locale collation, so mixed-case names can come out in a different order.
+
+## 2026-12-04 Parity: wt-check, run-checks, pre-commit hook
+
+`tools/tests/test_wt_check.py` (13), `test_run_checks.py` (8) and `test_pre_commit.py` (4) pass
+with `AGT_IMPL=legacy` (system bash 3.2.57; neither script uses bash 4 features) and against
+`agt`. No intended differences. Notes from writing them against legacy first:
+- In the main checkout, `wt-check` (start mode) also reports the protected branch and the
+  folder/branch mismatch, not only "main checkout".
+- Any first argument other than `--commit` (e.g. `--help`) runs the checks without the header
+  and without the clean-tree check. Kept as is for parity.
+- git sends hook output to stderr.
+
+## 2026-12-04 Parity: issue-lint
+
+- Legacy contract: all 28 tests in `tools/legacy/tests/test_issue_lint.py` pass against
+  `agt.issue_lint`; the only change to that file is its import block.
+- CLI characterization (`tools/tests/test_issue_lint_cli.py`, 7 tests): pass with
+  `AGT_IMPL=legacy` (python3 3.13.5, `tools/legacy/bin/issue-lint`) and against `agt`.
+- Differences: a malformed `.agentconfig` is an error (see below), not silently ignored.
+
+## 2026-12-04 Malformed .agentconfig is an error
+
+Legacy `cfg` ran `git config ... 2>/dev/null` and fell back to the default on any failure, so
+a syntax error in `.agentconfig` silently meant "use defaults". The port treats only exit 1
+(key not set) as "use the default" and raises on anything else (e.g. exit 3, bad config line).
+Intended difference from legacy (CLAUDE.md: no silent fallbacks); valid configs behave the same.
+
+## 2026-12-04 VERIFY: install from a git ref with a subdirectory
+
+`uv tool install "git+file://<repo>@<ref>#subdirectory=tools"` (uv 0.13.7) installs `agt` and
+puts the `agt` script on PATH; `uv tool install ./tools` does too. Tested with a branch ref
+over `file://`. Still to confirm at the first release: a tag ref over https from the private
+repo (`git+https://github.com/Shawniz/agent-team@v0.1.0#subdirectory=tools`).
+
+## 2026-12-04 CI action pins
+
+`actions/checkout@v7` (floating major tag exists). `astral-sh/setup-uv` publishes no floating
+major tag, so it is pinned to `v10.4.2`.
+
+## 2026-12-04 Phase 1 plan
+
+- **Layout.** As SPEC section 3: the package `agt` is `tools/pyproject.toml` + `tools/agt/`.
+  The root `pyproject.toml` is a uv workspace root (not a package) that holds dev dependencies
+  and ruff/pytest config, so the full check in CLAUDE.md runs from the repo root.
+- **Python 3.13 only** (owner's decision, superseding "3.11+" in SPEC and CLAUDE.md, both
+  updated): `requires-python = ">=3.13"`, `.python-version` 3.13, ruff targets py313, CI runs
+  3.13 only.
+- **Config reading.** `.agentconfig` is read with `git config -f`, as legacy did, so git-config
+  parsing (case-insensitive keys, multi-valued keys, comments, booleans) is identical. Lookup
+  order is unchanged: the current worktree's top level, then the main checkout.
+- **Exit codes.** Ported bash commands keep exit 1 for usage and environment errors
+  (`error: ...` on stderr). `issue-lint` keeps 2 for those, as legacy did.
+- **Swallowed errors in legacy.** `wt-done` ignores a failed `git fetch` (`|| true`). The port
+  keeps the exit code but prints a warning on stderr (CLAUDE.md: no silent fallbacks).
+  `gh pr view ... || echo NONE` fails closed and is kept as is.
+- **`gh` in phase 1.** `issue-lint <N>` and `wt-done` keep shelling out to `gh`. They move to the
+  GitHub client (SPEC 5.4) when it exists.
+- **Parity.** Characterization tests for each bash port run against both implementations
+  (`AGT_IMPL=legacy` selects `tools/legacy/bin/*`). Each port PR records its legacy run here.
+  `tools/legacy/` is deleted in the last phase 1 PR.

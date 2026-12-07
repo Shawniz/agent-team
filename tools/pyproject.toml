@@ -1,0 +1,21 @@
+[project]
+name = "agt"
+version = "0.1.0"
+description = "Tooling for the agent development team"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+agt = "agt.cli:main"
+issue-lint = "agt.cli:issue_lint"
+pr-size = "agt.cli:pr_size"
+run-checks = "agt.cli:run_checks"
+wt-check = "agt.cli:wt_check"
+wt-done = "agt.cli:wt_done"
+
+[build-system]
+requires = ["uv_build>=0.9"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
