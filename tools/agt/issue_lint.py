@@ -1,6 +1,7 @@
 """issue-lint: check that an issue body meets the team's quality bar.
 
-    issue-lint <N>                         lint issue #N (fetched with gh)
+    issue-lint <N>                         lint issue #N (N or owner/name#N)
+    issue-lint <N> --apply                 ... and set or remove its `ready` label
     issue-lint --file body.md [--type bug] lint a draft before posting it
     ... --stage draft                      lighter bar for needs-info issues
 
@@ -14,13 +15,11 @@ Structure is checked here; whether the content is *right* is still a human
 from __future__ import annotations
 
 import argparse
-import json
 import re
-import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agt import config
+from agt import config, github, gitutil, issue_ready
 from agt.errors import AgtError
 
 # ---------------------------------------------------------------- settings
@@ -320,17 +319,16 @@ def lint(title: str, body: str, kind: str, s: Settings, stage: str = "ready") ->
 # --------------------------------------------------------------------- CLI
 
 
-def fetch_issue(number: str) -> tuple[str, str, list[str]]:
-    r = subprocess.run(
-        ["gh", "issue", "view", number, "--json", "title,body,labels"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if r.returncode != 0:
-        raise AgtError(f"gh issue view {number} failed: {r.stderr.strip()}", code=2)
-    data = json.loads(r.stdout)
-    return data["title"], data["body"] or "", [label["name"].lower() for label in data["labels"]]
+def fetch_issue(gh: github.GitHub, repo: str, number: int) -> tuple[str, str, list[str]]:
+    """(title, body, lowercase label names). GitHub failures are exit 2, as gh's were."""
+    try:
+        issue = gh.get(f"/repos/{repo}/issues/{number}")
+    except github.GitHubError as e:
+        raise AgtError(str(e), code=2) from e
+    if "pull_request" in issue:
+        raise AgtError(f"{repo}#{number} is a pull request, not an issue", code=2)
+    labels = [label["name"].lower() for label in issue["labels"]]
+    return issue["title"], issue["body"] or "", labels
 
 
 def main(argv: list[str], prog: str = "issue-lint") -> int:
@@ -349,10 +347,19 @@ def main(argv: list[str], prog: str = "issue-lint") -> int:
         default="ready",
         help="ready: full bar (default). draft: first-version bar used by draft-issue",
     )
+    ap.add_argument(
+        "--apply",
+        action="store_true",
+        help="record the result on the issue: the ready label and one lint comment",
+    )
     args = ap.parse_args(argv)
 
     if bool(args.number) == bool(args.file):
         ap.error("give exactly one of: an issue number, or --file")
+    if args.apply and not args.number:
+        ap.error("--apply needs an issue number")
+    if args.apply and args.stage != "ready":
+        ap.error("--apply checks the ready bar; leave out --stage")
 
     labels: list[str] = []
     if args.file:
@@ -362,7 +369,9 @@ def main(argv: list[str], prog: str = "issue-lint") -> int:
             m = re.search(r"^#\s+(.+)$", body, re.M)
             title = m.group(1).strip() if m else ""
     else:
-        title, body, labels = fetch_issue(args.number)
+        repo, number = gitutil.issue_ref(args.number)
+        gh = github.GitHub(github.token())
+        title, body, labels = fetch_issue(gh, repo, number)
 
     if args.type:
         kind = args.type
@@ -372,11 +381,13 @@ def main(argv: list[str], prog: str = "issue-lint") -> int:
         kind = "feature"
 
     fails = lint(title, body, kind, load_settings(config.find_config()), stage=args.stage)
-    where = f"#{args.number}" if args.number else args.file
+    where = args.file or (args.number if "#" in args.number else f"#{args.number}")
     if fails:
         print(f"{where} ({kind}): NOT READY")
         for f in fails:
             print(f"FAIL: {f}")
-        return 1
-    print(f"{where} ({kind}): OK")
-    return 0
+    else:
+        print(f"{where} ({kind}): OK")
+    if args.apply:
+        issue_ready.apply(gh, repo, number, labels, fails)
+    return 1 if fails else 0

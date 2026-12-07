@@ -1,7 +1,12 @@
 """issue-lint as a command: arguments, exit codes, output, .agentconfig and gh."""
 
-import json
 from pathlib import Path
+
+import pytest
+from fakeapi import Reply
+
+from agt import github, issue_lint
+from agt.errors import AgtError
 
 GOOD = """\
 # Profile save fails on emoji names
@@ -79,21 +84,62 @@ def test_agentconfig_settings_apply(run_tool, repo):
     assert "FAIL: Size estimate 240 lines is over the 200-line PR budget; split the issue" in fails
 
 
-def test_issue_number_is_fetched_with_gh(run_tool, fake_gh, tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    issue = {"title": "Profile save fails", "body": GOOD, "labels": [{"name": "Bug"}]}
-    fake_gh(
-        f"[ \"$*\" = 'issue view 7 --json title,body,labels' ] || exit 9\ncat <<'J'\n"
-        f"{json.dumps(issue)}\nJ\n"
-    )
-    r = run_tool("issue-lint", "7")
-    assert r.returncode == 1  # the Bug label makes it a bug, so repro sections are required
-    assert r.stdout.splitlines()[0] == "#7 (bug): NOT READY"
+@pytest.fixture
+def api_client(api, monkeypatch):
+    """Point the command's GitHub client at the fake API."""
+    real = github.GitHub
+    monkeypatch.setenv("GH_TOKEN", "t")
+    monkeypatch.setattr(github, "GitHub", lambda t: real(t, api_url=api.url, sleep=lambda s: None))
+    return api
 
 
-def test_gh_failure_is_exit_2(run_tool, fake_gh, tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    fake_gh("echo 'HTTP 404: Not Found' >&2\nexit 1\n")
-    r = run_tool("issue-lint", "7")
-    assert (r.returncode, r.stdout) == (2, "")
-    assert r.stderr == "error: gh issue view 7 failed: HTTP 404: Not Found\n"
+def issue(body: str = GOOD, labels: tuple[str, ...] = ("Bug",)) -> dict:
+    return {"title": "Profile save fails", "body": body, "labels": [{"name": n} for n in labels]}
+
+
+def test_issue_number_is_fetched_from_github(api_client, repo, capsys):
+    api_client.on("GET /repos/o/r/issues/7", Reply(body=issue()))
+    assert issue_lint.main(["o/r#7"]) == 1  # the Bug label makes repro sections required
+    assert capsys.readouterr().out.splitlines()[0] == "o/r#7 (bug): NOT READY"
+
+
+def test_bare_number_is_in_the_origin_repo(api_client, repo, capsys):
+    repo.git("remote", "set-url", "origin", "https://github.com/o/r.git")
+    api_client.on("GET /repos/o/r/issues/7", Reply(body=issue(labels=())))
+    assert issue_lint.main(["7"]) == 0
+    assert capsys.readouterr().out == "#7 (feature): OK\n"
+
+
+def test_github_failure_is_exit_2(api_client, repo):
+    with pytest.raises(AgtError, match="GitHub GET /repos/o/r/issues/7: 404 Not Found") as e:
+        issue_lint.main(["o/r#7"])
+    assert e.value.code == 2
+
+
+def test_pull_request_is_refused(api_client, repo):
+    api_client.on("GET /repos/o/r/issues/7", Reply(body={**issue(), "pull_request": {}}))
+    with pytest.raises(AgtError, match="o/r#7 is a pull request, not an issue"):
+        issue_lint.main(["o/r#7"])
+
+
+def test_apply_records_the_result_on_the_issue(api_client, repo, capsys):
+    api_client.on("GET /repos/o/r/issues/7", Reply(body=issue(labels=())))
+    api_client.on("GET /repos/o/r/issues/7/comments?per_page=100", Reply(body=[]))
+    api_client.on("POST /repos/o/r/issues/7/labels", Reply(body=[]))
+    assert issue_lint.main(["o/r#7", "--apply"]) == 0
+    assert capsys.readouterr().out == "o/r#7 (feature): OK\nlabel ready: added\n"
+    posted = [r for r in api_client.requests if r["route"] == "POST /repos/o/r/issues/7/labels"]
+    assert [r["body"] for r in posted] == [{"labels": ["ready"]}]
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--file", "d.md", "--apply"], "--apply needs an issue number"),
+        (["7", "--apply", "--stage", "draft"], "--apply checks the ready bar"),
+    ],
+)
+def test_apply_usage_errors(run_tool, repo, args, message):
+    r = run_tool("issue-lint", *args)
+    assert r.returncode == 2
+    assert message in r.stderr

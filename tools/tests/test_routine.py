@@ -4,7 +4,7 @@ no protected paths, no dependency files."""
 import pytest
 from fakeapi import Reply
 
-from agt import github, routine
+from agt import github, gitutil, routine
 
 SIZE = (
     "## Size estimate\n~180 lines (tests included): src/app.py 120, tests/test_app.py 60. "
@@ -115,6 +115,6 @@ def test_bad_issue_argument_is_a_usage_error(run_tool, repo, arg):
 
 
 def test_repo_comes_from_the_origin_remote(repo):
-    assert routine.parse_issue("o/r#7") == ("o/r", 7)
+    assert gitutil.issue_ref("o/r#7") == ("o/r", 7)
     repo.git("remote", "set-url", "origin", "git@github.com:acme/widgets.git")
-    assert routine.parse_issue("7") == ("acme/widgets", 7)
+    assert gitutil.issue_ref("7") == ("acme/widgets", 7)

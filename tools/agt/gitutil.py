@@ -41,6 +41,17 @@ def github_repo() -> str:
     return m.group(1)
 
 
+ISSUE_REF = re.compile(r"(?:([\w.-]+/[\w.-]+)#)?(\d+)")
+
+
+def issue_ref(arg: str) -> tuple[str, int]:
+    """(owner/name, number) from `N` or `owner/name#N`; a bare N is in the origin repo."""
+    m = ISSUE_REF.fullmatch(arg)
+    if not m:
+        raise AgtError(f"issue must be a number or owner/name#number, not {arg!r}", code=2)
+    return m.group(1) or github_repo(), int(m.group(2))
+
+
 def is_git_repo() -> bool:
     return run_git("rev-parse", "--show-toplevel").returncode == 0
 

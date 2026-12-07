@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## issue-lint --apply: the ready label follows the lint result
+
+- `issue-lint <N> --apply` (phase 3, for the issue-lint workflow): pass adds `ready`; fail
+  removes it and posts the failures as one comment, found again by the marker
+  `<!-- agt:issue-lint -->` and rewritten in place, so edits don't pile up comments. A pass
+  after a fail rewrites that comment to say the issue passes. `needs-info` is left alone:
+  whether questions block an issue is draft-issue's call (owner's decision). The exit code is
+  the lint result, as without `--apply`. `--apply` with `--file` or `--stage draft` is a usage
+  error.
+- `issue-lint <N>` now reads the issue through agt's GitHub client instead of `gh issue view`
+  (the move planned in phase 1). `<N>` may also be `owner/name#N`, as for `routine`; GitHub
+  failures stay exit 2. Intended difference from legacy: output names the issue as given
+  (`o/r#7`), and a pull request number is refused.
+- Live on the sandbox (issue #3, closed): fail posted the comment (exit 1); the same failures
+  again changed nothing; after fixing the body, `ready` was added and the comment rewritten;
+  breaking it again removed `ready` and rewrote the same comment (still one comment).
+
 ## agt doctor is setup in check mode; phase 2 done
 
 - `doctor` runs every `setup` step with `apply=False` (report `missing` / `differs` / `ok`,
