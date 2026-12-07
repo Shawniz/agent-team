@@ -84,3 +84,9 @@ keychain_item = "agt-reviewer"
 - [ ] Then tell Claude. It runs `agt doctor Shawniz/agent-team-sandbox` (which checks the Apps
       once phase 4 is built) and the live checks: a PR opened as the engineer bot, approved by
       the reviewer bot.
+## Phase 3
+
+- [ ] Protect release tags on `agent-team`: Settings → Rules → Rulesets → New tag ruleset,
+      target `refs/tags/v*.*.*` (fnmatch: `v*.*.*`), enforcement Active, rules "Restrict
+      updates" and "Restrict deletions", no bypass. The moving `vX.Y` tags stay unprotected
+      (see `docs/release.md`).
