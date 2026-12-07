@@ -1,0 +1,53 @@
+# Reusable: lint an issue and record the result on it (`agt issue-lint <N> --apply`).
+# Projects call it from a stub that `agt setup` writes, pinned like their .agentconfig:
+#
+#   on:
+#     issues:
+#       types: [opened, edited, reopened]
+#   permissions:
+#     contents: read
+#     issues: write
+#   jobs:
+#     lint:
+#       uses: Shawniz/agent-team/.github/workflows/issue-lint.yml@vX.Y
+name: issue-lint
+
+on:
+  workflow_call:
+    inputs:
+      issue:
+        description: "Issue number; defaults to the issue of the triggering event"
+        type: string
+        default: ""
+
+jobs:
+  issue-lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # the project's .agentconfig: lint settings and the agt pin
+      issues: write  # the ready label and the lint comment
+    concurrency:
+      group: issue-lint-${{ inputs.issue || github.event.issue.number }}
+      cancel-in-progress: true  # only the latest edit matters
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .agentconfig
+          sparse-checkout-cone-mode: false
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag upstream
+        with:
+          python-version: "3.13"
+      # agt from the same commit as this workflow, so a stub's @vX.Y pins both.
+      - run: uv tool install "git+$SERVER/$AGT_REPO@$AGT_SHA#subdirectory=tools"
+        env:
+          SERVER: ${{ github.server_url }}
+          AGT_REPO: ${{ job.workflow_repository }}
+          AGT_SHA: ${{ job.workflow_sha }}
+      # Exit 1 means "not ready", already recorded on the issue: the run still succeeds.
+      # Errors (exit 2: bad config, GitHub failures) fail it.
+      - run: agt issue-lint "$REPO#$ISSUE" --apply || [ $? -eq 1 ]
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ inputs.issue || github.event.issue.number }}
