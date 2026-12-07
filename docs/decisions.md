@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## agt setup writes the workflow stubs; phase 3 done
+
+- `agt setup` commits `.github/workflows/agt-issue-lint.yml` (the `agt-` prefix keeps it
+  apart from the project's own workflows). It calls agent-team's `issue-lint.yml` at
+  `@v<pin>`, the pin read from the project's `.agentconfig` on the default branch (the
+  installed X.Y for a new project), and is rewritten when the pin changes. `doctor` checks it
+  through setup's check mode. No valid pin: setup stops, doctor reports the stubs as unknown.
+- **Setup can't update files once the rulesets are on**: they refuse direct commits to the
+  default branch. For now the rulesets are disabled for the run and setup re-enables them as
+  its last step. Done that way on the sandbox, with the owner's go-ahead.
+- Released `v0.1.0` + `v0.1` (`c2a2b3b`). CI's tag check passed; `uv tool install` from
+  `git+https://github.com/Shawniz/agent-team@v0.1#subdirectory=tools` gave agt 0.1.0. This
+  settles the open half of "VERIFY: install from a git ref with a subdirectory".
+- Phase 3 "done when", live on the sandbox (issue #5, closed): opened with a failing body →
+  `issues` run green, lint comment by `github-actions`, no `ready`; edited to pass →
+  `ready` added, comment rewritten; edited to fail → `ready` removed, comment rewritten.
+  `agt doctor` was clean afterwards.
+
 ## GitHub App identity (phase 4)
 
 - **Keys in the keychain are stored base64-encoded on one line.** VERIFY in a throwaway

@@ -29,7 +29,7 @@ def configured(api, agentconfig: str | None = None) -> None:
         text = setup.file_content(template)
         if path == ".agentconfig" and agentconfig is not None:
             text = agentconfig
-        reads = 2 if path == ".agentconfig" else 1  # the pin check reads it again
+        reads = 3 if path == ".agentconfig" else 1  # also read for the stubs' pin and by doctor
         entry = Reply(body={"sha": "s", "content": b64(text)})
         api.on(f"GET {REPO}/contents/{path}?ref=main", *[entry] * reads)
     ours = [{**r, "id": i, "source_type": "Repository"} for i, r in enumerate(rulesets.RULESETS)]
