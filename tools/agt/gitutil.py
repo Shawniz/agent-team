@@ -44,11 +44,11 @@ def github_repo() -> str:
 ISSUE_REF = re.compile(r"(?:([\w.-]+/[\w.-]+)#)?(\d+)")
 
 
-def issue_ref(arg: str) -> tuple[str, int]:
+def issue_ref(arg: str, what: str = "issue") -> tuple[str, int]:
     """(owner/name, number) from `N` or `owner/name#N`; a bare N is in the origin repo."""
     m = ISSUE_REF.fullmatch(arg)
     if not m:
-        raise AgtError(f"issue must be a number or owner/name#number, not {arg!r}", code=2)
+        raise AgtError(f"{what} must be a number or owner/name#number, not {arg!r}", code=2)
     return m.group(1) or github_repo(), int(m.group(2))
 
 

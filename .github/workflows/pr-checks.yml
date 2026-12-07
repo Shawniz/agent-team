@@ -1,0 +1,77 @@
+# Reusable: checks on every pull request. Projects call it from a stub `agt setup` writes,
+# pinned like their .agentconfig (template: tools/agt/templates/workflows/pr-checks.yml).
+#   pr-size          the diff is within pr.maxLines            (required by the ruleset)
+#   pr-issue         the description closes an issue           (required by the ruleset)
+#   protected-paths  red when the PR touches a protected path: a flag for the lead, not a
+#                    gate, since such changes are allowed once the lead approves them.
+# The project's own CI runs its tests; agt doesn't.
+name: pr-checks
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  pr-size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the merge base with the target branch
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag upstream
+        with:
+          python-version: "3.13"
+      # agt from the same commit as this workflow, so a stub's @vX.Y pins both.
+      - run: uv tool install "git+$SERVER/$AGT_REPO@$AGT_SHA#subdirectory=tools"
+        env:
+          SERVER: ${{ github.server_url }}
+          AGT_REPO: ${{ job.workflow_repository }}
+          AGT_SHA: ${{ job.workflow_sha }}
+      - run: pr-size --base "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+
+  pr-issue:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv tool install "git+$SERVER/$AGT_REPO@$AGT_SHA#subdirectory=tools"
+        env:
+          SERVER: ${{ github.server_url }}
+          AGT_REPO: ${{ job.workflow_repository }}
+          AGT_SHA: ${{ job.workflow_sha }}
+      - run: agt pr-issue "$REPO#$PR"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+
+  protected-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv tool install "git+$SERVER/$AGT_REPO@$AGT_SHA#subdirectory=tools"
+        env:
+          SERVER: ${{ github.server_url }}
+          AGT_REPO: ${{ job.workflow_repository }}
+          AGT_SHA: ${{ job.workflow_sha }}
+      - run: |
+          mapfile -d '' files < <(git diff --name-only -z "origin/$BASE...HEAD")
+          if [ ${#files[@]} -eq 0 ]; then echo "OK: no files changed"; exit 0; fi
+          agt protected "${files[@]}"
+        env:
+          BASE: ${{ github.base_ref }}
