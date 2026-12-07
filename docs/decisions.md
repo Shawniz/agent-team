@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Reusable issue-lint workflow
+
+- `.github/workflows/issue-lint.yml` (`workflow_call`) runs `agt issue-lint <repo>#<N> --apply`
+  with the caller's `github.token` (the stub grants `contents: read`, `issues: write`). It
+  checks out only the project's `.agentconfig`, so lint settings and the agt pin apply.
+- **agt comes from the workflow's own commit**: `job.workflow_repository` +
+  `job.workflow_sha`, so the stub's `@vX.Y` pins workflow and tool together.
+  VERIFY done on the sandbox: a stub calling the workflow at a branch of `agent-team`
+  installed agt from that branch's commit (`14db585`), not the sandbox's. These `job.*` fields
+  are only usable in steps (not job-level `if:` / `with:`) and not on GitHub Enterprise Server.
+- **"Not ready" is a successful run**: exit 1 is already recorded on the issue (label +
+  comment), so the step accepts it; failing runs would email the owner for every draft.
+  Errors (exit 2) still fail the run.
+- One run per issue at a time; a newer edit cancels the older run.
+- Optional `issue` input (defaults to the event's issue), used for the live check: issue
+  events run only from the default branch, which the sandbox ruleset guards.
+- Live on the sandbox (issue #4, closed; temp branch deleted): failing body → NOT READY,
+  comment by `github-actions`, run green; fixed body → `ready` added, comment rewritten.
+
 ## issue-lint --apply: the ready label follows the lint result
 
 - `issue-lint <N> --apply` (phase 3, for the issue-lint workflow): pass adds `ready`; fail
