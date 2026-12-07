@@ -17,11 +17,11 @@ install under their old names, so skills and hooks keep working.
 ## Install (once per machine)
 
 ```bash
-uv tool install "git+https://github.com/Shawniz/agent-team@<version>#subdirectory=tools"
+uv tool install "git+https://github.com/Shawniz/agent-team@vX.Y#subdirectory=tools"   # the project's agt.version
 echo '. "<path to agent-team>/tools/shell/wt.sh"' >> ~/.zshrc
 ```
 
-Needs Python 3.13, `git` and `gh`.
+Needs Python 3.13, `git` and `gh`. Releases and their tags: `docs/release.md`.
 
 ## Set up a repo (once per repo)
 
