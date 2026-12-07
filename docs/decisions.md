@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Release refs: immutable vX.Y.Z, moving vX.Y
+
+- Each release is an annotated `vX.Y.Z` tag (never moved) plus a `vX.Y` tag moved to the
+  newest patch, because `version-check` already tells users to install `@v<pin>` and setup
+  pins `X.Y`. The reusable workflows are called at the same refs. Steps: `docs/release.md`.
+- CI runs on pushed `v*.*.*` tags and fails if the tag isn't `v` + the package version. The
+  moving `vX.Y` tag doesn't match the filter, so moving it runs nothing.
+- Tag protection (no deleting or moving `v*.*.*`) is a repo setting: owner step in
+  `docs/setup.md`.
+
 ## issue-lint --apply: the ready label follows the lint result
 
 - `issue-lint <N> --apply` (phase 3, for the issue-lint workflow): pass adds `ready`; fail
