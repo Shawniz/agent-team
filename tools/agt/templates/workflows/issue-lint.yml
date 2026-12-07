@@ -1,0 +1,15 @@
+# Written by `agt setup`; it rewrites this file to match the agt version pinned in
+# .agentconfig. Lints each issue on save and sets or removes the `ready` label.
+name: issue-lint
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  issue-lint:
+    uses: {agt_repo}/.github/workflows/issue-lint.yml@v{pin}

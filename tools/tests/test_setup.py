@@ -91,14 +91,14 @@ def b64(text: str) -> str:
     return base64.b64encode(text.encode()).decode()
 
 
-def on_file(api, path: str, text: str | None) -> None:
-    """GitHub's contents reply for `path` on main: the file, or 404 if text is None."""
+def on_file(api, path: str, text: str | None, reads: int = 1) -> None:
+    """GitHub's contents reply for `path` on main (`reads` times): the file, or 404 if None."""
     reply = (
         Reply(404, {"message": "Not Found"})
         if text is None
         else Reply(body={"sha": f"sha-{path}", "content": b64(text)[:20] + "\n" + b64(text)[20:]})
     )
-    api.on(f"GET {CONTENTS}/{path}?ref=main", reply)
+    api.on(f"GET {CONTENTS}/{path}?ref=main", *[reply] * reads)
 
 
 def test_missing_file_is_created_on_the_default_branch(api, gh, capsys):
@@ -158,6 +158,42 @@ def test_agentconfig_pins_the_installed_major_minor(monkeypatch):
     assert text.count("version = ") == 1
 
 
+def test_workflow_stub_calls_this_repos_workflow_at_the_pin():
+    text = setup.file_content("workflows/issue-lint.yml", "2.3")
+    assert "    uses: Shawniz/agent-team/.github/workflows/issue-lint.yml@v2.3\n" in text
+    here = Path(__file__).resolve().parents[2]
+    assert (here / ".github" / "workflows" / "issue-lint.yml").is_file()
+
+
+def test_project_pin_is_read_from_the_default_branch(api, gh):
+    on_file(api, ".agentconfig", "[agt]\n\tversion = 2.3.1  # pinned\n")
+    assert setup.project_pin(gh, "o/r", "main") == "2.3.1"
+
+
+def test_project_without_agentconfig_gets_the_installed_pin(api, gh, monkeypatch):
+    monkeypatch.setattr(setup.version_check, "installed", lambda: "2.3.4")
+    on_file(api, ".agentconfig", None)
+    assert setup.project_pin(gh, "o/r", "main") == "2.3"
+
+
+@pytest.mark.parametrize("text", ["[pr]\n\tmaxLines = 300\n", "[agt]\n\tversion = latest\n"])
+def test_agentconfig_without_a_valid_pin_stops_setup_but_not_doctor(api, gh, text, capsys):
+    api.on(f"GET {REPO}", Reply(body={"default_branch": "main"}))
+    for _ in range(2):
+        api.on(LABELS, Reply(body=WANTED))
+    on_file(api, ".agentconfig", text, reads=3)
+    assert setup.project_pin(gh, "o/r", "main") is None
+    with pytest.raises(setup.AgtError, match="no valid agt.version"):
+        setup.run(gh, "o/r")
+    api.on(f"GET {REPO}/rulesets?per_page=100", Reply(403, {"message": "Upgrade to GitHub Pro"}))
+    for path, _, _ in setup.FILES[:3]:
+        on_file(api, path, None)
+    assert setup.run(gh, "o/r", apply=False) is False
+    assert (
+        "workflow stubs: unknown (no valid agt.version to pin them to)\n" in capsys.readouterr().out
+    )
+
+
 def test_this_repos_issue_templates_match_the_packaged_ones():
     here = Path(__file__).resolve().parents[2] / ".github" / "ISSUE_TEMPLATE"
     names = sorted(p.name for p in here.iterdir())
@@ -169,7 +205,7 @@ def test_this_repos_issue_templates_match_the_packaged_ones():
 def test_run_with_everything_in_place_writes_nothing(api, gh, capsys):
     api.on(LABELS, Reply(body=WANTED))
     for path, template, _ in setup.FILES:
-        on_file(api, path, setup.file_content(template))
+        on_file(api, path, setup.file_content(template), 2 if path == ".agentconfig" else 1)
     rulesets = [
         {**r, "id": i, "source_type": "Repository"} for i, r in enumerate(setup.rulesets.RULESETS)
     ]

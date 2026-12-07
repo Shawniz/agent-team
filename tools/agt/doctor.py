@@ -11,10 +11,8 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import tempfile
-from pathlib import Path
 
-from agt import config, github, gitutil, setup, version_check
+from agt import github, gitutil, setup, version_check
 
 TOOLS = ("git", "gh", "claude", "codex")
 
@@ -34,14 +32,10 @@ def pin_ok(gh: github.GitHub, repo: str) -> bool:
     if entry is None:
         print("agt.version: missing (no .agentconfig)")
         return False
-    with tempfile.TemporaryDirectory() as tmp:
-        file = Path(tmp) / ".agentconfig"
-        file.write_text(setup.decoded(entry))
-        values = config.read(file, "agt.version")
-    if values is None:
+    pin = setup.agentconfig_pin(entry)
+    if pin is None:
         print("agt.version: missing (.agentconfig pins no agt.version)")
         return False
-    pin = values[-1].strip()
     if not version_check.PIN.fullmatch(pin) or not version_check.matches(pin):
         print(f"agt.version: differs (pinned {pin}, installed {version_check.installed()})")
         return False

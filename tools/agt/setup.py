@@ -4,7 +4,8 @@
 
 Each step reports created / updated / unchanged; running it again changes nothing.
 Steps: labels; files committed to the default branch: the issue forms (kept in step with
-agt's templates) and .agentconfig (pinned to this agt; never overwritten); then the rulesets
+agt's templates), .agentconfig (pinned to this agt; never overwritten) and the workflow stubs
+(calling agent-team's reusable workflows at the project's pin); then the rulesets
 (agt.rulesets). Rulesets come last: once they're on, the branch takes no direct commits.
 """
 
@@ -13,10 +14,13 @@ from __future__ import annotations
 import argparse
 import base64
 import re
+import tempfile
 from importlib.resources import files
+from pathlib import Path
 from urllib.parse import quote
 
-from agt import github, rulesets, version_check
+from agt import config, github, rulesets, version_check
+from agt.errors import AgtError
 from agt.steps import report
 
 # (name, color, description); GitHub returns colors in lowercase.
@@ -34,7 +38,10 @@ FILES = [
     (".github/ISSUE_TEMPLATE/feature.yml", "ISSUE_TEMPLATE/feature.yml", True),
     (".github/ISSUE_TEMPLATE/config.yml", "ISSUE_TEMPLATE/config.yml", True),
     (".agentconfig", "agentconfig", False),  # the project's own settings once written
+    (".github/workflows/agt-issue-lint.yml", "workflows/issue-lint.yml", True),
 ]
+# owner/name of agent-team, whose reusable workflows the stubs call.
+AGT_REPO = version_check.REPO_URL.removeprefix("https://github.com/")
 PIN_LINE = re.compile(r"^(\tversion = )\S+", re.M)
 REPO_ARG = re.compile(r"[\w.-]+/[\w.-]+")
 
@@ -63,13 +70,39 @@ def ensure_labels(gh: github.GitHub, repo: str, *, apply: bool = True) -> bool:
     return ok
 
 
-def file_content(template: str) -> str:
-    """A template's text; .agentconfig gets agt.version = the installed X.Y."""
+def installed_pin() -> str:
+    """X.Y of the installed agt: the pin a new project gets."""
+    return ".".join(version_check.installed().split(".")[:2])
+
+
+def file_content(template: str, pin: str | None = None) -> str:
+    """A template's text. .agentconfig gets agt.version = the installed X.Y; workflow stubs
+    call agent-team at `pin` (default: the installed X.Y)."""
     text = files("agt").joinpath("templates", template).read_text()
     if template == "agentconfig":
-        pin = ".".join(version_check.installed().split(".")[:2])
-        text = PIN_LINE.sub(rf"\g<1>{pin}", text, count=1)
+        text = PIN_LINE.sub(rf"\g<1>{installed_pin()}", text, count=1)
+    if template.startswith("workflows/"):
+        text = text.replace("{agt_repo}", AGT_REPO).replace("{pin}", pin or installed_pin())
     return text
+
+
+def agentconfig_pin(entry: dict) -> str | None:
+    """agt.version in a contents-API .agentconfig entry, or None if it pins none."""
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / ".agentconfig"
+        file.write_text(decoded(entry))
+        values = config.read(file, "agt.version")
+    return values[-1].strip() if values else None
+
+
+def project_pin(gh: github.GitHub, repo: str, branch: str) -> str | None:
+    """agt.version from the project's .agentconfig on `branch` (the installed X.Y if there is
+    no .agentconfig yet); None if it pins no valid version."""
+    entry = read_file(gh, repo, branch, ".agentconfig")
+    if entry is None:
+        return installed_pin()
+    pin = agentconfig_pin(entry)
+    return pin if pin is not None and version_check.PIN.fullmatch(pin) else None
 
 
 def read_file(gh: github.GitHub, repo: str, branch: str, path: str) -> dict | None:
@@ -119,8 +152,17 @@ def run(gh: github.GitHub, repo: str, *, apply: bool = True) -> bool:
     branch = gh.get(f"/repos/{repo}")["default_branch"]  # fails clearly if not visible
     print(f"{'Setting up' if apply else 'Checking'} {repo} (default branch {branch})")
     ok = ensure_labels(gh, repo, apply=apply)
+    pin = project_pin(gh, repo, branch)
+    if pin is None:
+        if apply:
+            raise AgtError(f"{repo}'s .agentconfig has no valid agt.version (X.Y); fix it first")
+        print("workflow stubs: unknown (no valid agt.version to pin them to)")
+        ok = False
     for path, template, overwrite in FILES:
-        ok &= ensure_file(gh, repo, branch, path, file_content(template), overwrite, apply=apply)
+        if pin is None and template.startswith("workflows/"):
+            continue
+        text = file_content(template, pin)
+        ok &= ensure_file(gh, repo, branch, path, text, overwrite, apply=apply)
     ok &= rulesets.ensure_rulesets(gh, repo, apply=apply)
     return ok
 
