@@ -2,6 +2,27 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Headless sessions; agt guard
+
+- VERIFY (Claude Code 2.1.337): `claude -p "/<skill> <args>" --permission-mode auto` runs a
+  skill headless with its arguments, and auto mode runs its Bash commands without a prompt
+  (scratch skill: 2 turns, 9 s, $0.09, `--output-format json --no-session-persistence
+  --max-budget-usd`). `-p` skips the workspace trust dialog.
+- **`agt guard`**, the fixed rule under auto mode (owner: "I just don't want rm -rf
+  situations"): a PreToolUse hook on Bash. It refuses `rm` with `-r`/`-R`/`--recursive`,
+  `find` with `-delete` or `-exec rm`, and `git clean` unless every target resolves inside
+  the session's root (`AGT_GUARD_ROOT`, set by `agt launch`, else the git top level). Also
+  refused: the root itself (except `git clean`, `find` and globs, which delete its
+  contents), targets with `$`/backticks, `xargs` into a recursive delete, and a delete after
+  a `cd` in the same command. `sudo`/`env` prefixes and `sh -c '...'` are looked through.
+- **Fails closed:** exit 2 refuses; an unreadable payload or command is refused, and guard
+  skips the pin check, since a hook that errors (exit 1) lets the command through.
+- VERIFY live: a headless session with the hook (`--settings`) ran `rm -rf build` inside
+  its folder and was refused `rm -rf <outside folder>`, with the reason passed to Claude;
+  the outside folder survived.
+- Not a sandbox: it reads the command text. Deletes hidden in a script the agent writes and
+  runs are left to auto mode.
+
 ## agt watch: issues and comments (phase 6, first half)
 
 - Polls as the lead's bot, renewing its token 10 min before it expires. A failed poll is

@@ -22,6 +22,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "doctor": ("agt.doctor", "report what's missing or misconfigured for a project"),
     "events": ("agt.events", "list the watcher's pending events for the lead, or ack them"),
     "escalate": ("agt.escalate", "hand a decision to the owner (needs-owner + comment + banner)"),
+    "guard": ("agt.guard", "Claude Code hook: refuse recursive deletes outside the session"),
     "install": ("agt.install", "link the team's skills into the Claude and Codex skill folders"),
     "issue-lint": ("agt.issue_lint", "check an issue against the quality bar"),
     "protected": ("agt.protected", "fail if any file is under a protected path"),
@@ -53,8 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
 ALIASES = ("issue-lint", "pr-size", "run-checks", "wt-check", "wt-done")
 
 # Commands that skip the pin check: version-check reports the pin itself; install, setup and
-# doctor don't act on the project in the current folder, so its pin says nothing about them.
-UNPINNED = {"doctor", "install", "setup", "version-check"}
+# doctor don't act on the project in the current folder, so its pin says nothing about them;
+# guard must never fail open (a hook that errors lets the command through).
+UNPINNED = {"doctor", "guard", "install", "setup", "version-check"}
 
 
 def run_command(name: str, argv: list[str], prog: str) -> int:
