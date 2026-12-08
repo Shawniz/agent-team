@@ -21,6 +21,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "install": ("agt.install", "link the team's skills into the Claude and Codex skill folders"),
     "issue-lint": ("agt.issue_lint", "check an issue against the quality bar"),
     "protected": ("agt.protected", "fail if any file is under a protected path"),
+    "pr-issue": ("agt.pr_issue", "fail unless a PR links the issue it closes"),
     "pr-size": ("agt.pr_size", "fail if the branch diff is over the line budget"),
     "routine": ("agt.routine", "exit 0 if an issue's work is routine; else print why"),
     "run-checks": ("agt.run_checks", "run the project's checks from .agentconfig"),

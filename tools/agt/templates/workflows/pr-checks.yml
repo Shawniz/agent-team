@@ -1,0 +1,20 @@
+# Written by `agt setup`; it rewrites this file to match the agt version pinned in
+# .agentconfig. Checks each pull request's size, linked issue and protected paths.
+name: pr-checks
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-checks:
+    uses: {agt_repo}/.github/workflows/pr-checks.yml@v{pin}
