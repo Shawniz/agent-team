@@ -141,9 +141,9 @@ def test_missing_keychain_item(api, gh, good_apps, all_tools, keychain, tmp_path
         ),
         (
             Reply(
-                body={"id": 22, "permissions": {**apps.PERMISSIONS["engineer"], "issues": "write"}}
+                body={"id": 22, "permissions": {**apps.PERMISSIONS["engineer"], "issues": "read"}}
             ),
-            "app engineer: differs (permissions: issues write, want read)",
+            "app engineer: differs (permissions: issues read, want write)",
         ),
     ],
 )

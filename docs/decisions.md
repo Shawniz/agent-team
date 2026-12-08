@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## The engineer App gets Issues: write
+
+- VERIFY on the sandbox (scratch issue #10, closed): with Issues read, `agt as engineer -- gh
+  issue comment` failed with "Resource not accessible by integration". work-issue sends
+  questions for the lead as an issue comment, often before a PR exists (a plan that isn't
+  routine, evidence that has drifted), so they had nowhere to go.
+- Owner's decision: Issues: write (not a draft PR per question, not a local-only queue).
+  Filing or editing issues stays forbidden by the engineer role; the permission is for
+  comments. `docs/setup.md` step 6; `agt doctor` checks it.
+
 ## Event queue and `agt events`
 
 - One JSON file per event in `<state>/events/`, moved to `events/done/` when the lead acks it.

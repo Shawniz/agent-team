@@ -29,7 +29,12 @@ SETUP = "see docs/setup.md, phase 4"
 # Each App's repository permissions (SPEC 10); `metadata: read` comes with every App.
 _GRANTED = {
     "lead": {"contents": "read", "pull_requests": "read", "issues": "write", "checks": "read"},
-    "engineer": {"contents": "write", "pull_requests": "write", "issues": "read", "checks": "read"},
+    "engineer": {
+        "contents": "write",
+        "pull_requests": "write",
+        "issues": "write",
+        "checks": "read",
+    },
     "reviewer": {"contents": "write", "pull_requests": "write", "issues": "read", "checks": "read"},
 }
 PERMISSIONS = {role: {**p, "metadata": "read"} for role, p in _GRANTED.items()}
