@@ -13,6 +13,7 @@ install under their old names, so skills and hooks keep working.
 | `issue-lint <N>` / `--file draft.md` | Check an issue against the quality bar. Exit 0 = ready. `--stage draft` applies the lighter bar for `needs-info` issues. `<N> --apply` also sets or removes the issue's `ready` label and keeps one comment listing the failures. |
 | `agt claim <N> <engineer>` | Claim an issue with the label `in-progress:<engineer>`. Exit 1 if another engineer holds it (also when two claim at once: the first labelled wins). |
 | `agt release <N>` | Remove the issue's `in-progress:*` claim. |
+| `agt events [--json]` / `--ack <id>...` | List the watcher's pending events, oldest first (`--json` for the lead), or mark them handled. Each change is queued once. |
 | `agt pause` / `agt resume` | Stop / allow new launches for the repo (a flag in `~/.local/state/agt/<owner>/<name>/`). Running sessions carry on. |
 | `agt pr-issue <pr>` | Fail unless the PR description closes an issue (`Closes #N`) that exists. |
 | `pr-size [--base <ref>]` | Fail if the branch diff vs base is over `pr.maxLines` (default 500), skipping lockfiles, generated and binary files. |
