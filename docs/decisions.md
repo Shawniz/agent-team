@@ -18,7 +18,8 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - Handled events are pruned hourly once they are 7 days old (owner's decision). Pending
   events are never pruned.
 - Live on the sandbox (scratch issue #10, closed): a `needs-triage` issue became one event; a
-  second poll added none.
+  second poll added none. After setup step 6 (scratch issue #11, closed): the engineer bot's
+  `**To the lead**` comment became one `to-lead` event; its other comment and a re-poll none.
 
 ## The engineer App gets Issues: write
 
