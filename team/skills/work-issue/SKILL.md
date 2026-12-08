@@ -5,7 +5,7 @@ description: "Build a claimed, ready GitHub issue end to end: design, test plan,
 
 # Work an issue
 
-Pipeline: **draft-issue** (the lead writes the issue) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is building; the issue is the lead's.
+Pipeline: **draft-issue** (the lead writes the issue) → `issue-lint` (the workflow labels it `ready` when it passes) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is building; the issue is the lead's.
 
 Decision rights are in the engineer role (`team/roles/engineer.md` in agent-team). Whatever is above them goes to the lead (`team/roles/lead.md`), never straight to the owner: the lead decides or escalates.
 

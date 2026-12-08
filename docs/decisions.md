@@ -4,12 +4,7 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 
 ## Phase 5 done: the contradiction sweep
 
-- `tools/tests/test_team_docs.py` keeps `team/` honest: no "ask/tell/wait for the human",
-  "a human says", `agent-tools`, "approval gate" or tight `gh pr checks --watch` polling;
-  every `agt <command>` named is a built command or one of SPEC 5.2's planned ones (phases 6-7
-  must drop each from `PLANNED` as they build it); every `roles/<name>.md` named exists. It
-  fails on the pre-phase-5 work-issue (4 failures) and passes now.
-- Fixed by hand, where a rule sat in two places or two places disagreed:
+- A read-through of `team/`, fixing where a rule sat in two places or two places disagreed:
   - Lint suppressions: the handbook forbade them, while work-issue and the lead skill let
     the lead allow one. Owner's decision: no exceptions. A check that seems wrong is passed
     anyway and its change proposed under Follow-ups; changing a check is escalation test 4.
@@ -17,9 +12,12 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   - "Decisions are one-line comments" was in the handbook and the lead role; the role now
     points to the handbook.
   - "Never merges" / "never files issues" were restated in skills; only the roles say it.
-  - One pipeline line across the four skills; draft-issue no longer sends READY issues to
+  - One pipeline line across the four skills, with `issue-lint` as the gate between drafting
+    and building; draft-issue no longer sends READY issues to
     `/work-issue` (the lead delegates) and work-issue resumes through `agt launch`.
-- Phase 5 "done when" met: no "ask the human" left, each rule in one place, checked by test.
+- No test over `team/` prose (owner's decision): grepping wording is brittle and proves
+  nothing about consistency; the sweep is a review, recorded here.
+- Phase 5 "done when" met: no "ask the human" left, each rule in one place.
 
 ## lead skill: the agt contract phases 6-7 build to
 

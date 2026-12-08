@@ -5,7 +5,7 @@ description: "Review one revision of a pull request independently, against its i
 
 # Review a pull request
 
-Pipeline: **draft-issue** (the lead writes the issue) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the verdict on one revision; it reports findings and changes no code.
+Pipeline: **draft-issue** (the lead writes the issue) → `issue-lint` (the workflow labels it `ready` when it passes) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the verdict on one revision; it reports findings and changes no code.
 
 Decision rights, independence and the round limit are in the reviewer role (`team/roles/reviewer.md` in agent-team). Problems with the issue itself, and disputes about your findings, go to the lead (`team/roles/lead.md`).
 
