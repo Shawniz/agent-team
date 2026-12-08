@@ -9,6 +9,7 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     ready           an open issue labelled ready with no in-progress:* claim
     to-lead         an engineer-bot comment starting with **To the lead**
     owner-answered  the owner commented on a needs-owner item, or its label was removed
+    pr-closed       a PR was merged or closed (data: merged)
     review-needed   an open, non-draft PR whose head SHA the reviewer bot hasn't reviewed
     review          a review submitted on an open PR (not the engineer bot's thread replies)
     checks-done     every check run on an open PR's head SHA has completed
@@ -130,6 +131,9 @@ class Watcher:
         stamp = f"{n}:{item['updated_at']}"
         if item["state"] != "open":
             needs_owner.discard(n)
+            if "pull_request" in item:
+                merged = bool(item["pull_request"].get("merged_at"))
+                self._add("pr-closed", f"pr-closed:{n}", n, {**data, "merged": merged})
             return
         if "needs-owner" in labels:
             needs_owner.add(n)

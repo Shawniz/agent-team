@@ -47,6 +47,19 @@ def test_pause_and_resume(capsys):
     )
 
 
+def test_resume_queues_an_event_so_the_lead_picks_up_skipped_work():
+    from agt import events
+
+    pause.run("o/r", pause=True)
+    pause.run("o/r", pause=False)
+    pause.run("o/r", pause=False)  # not paused: nothing new
+    pause.run("o/r", pause=True)
+    pause.run("o/r", pause=False)
+    resumed = [e for e in events.Queue("o/r").pending() if e["kind"] == "resumed"]
+    assert len(resumed) == 2
+    assert resumed[0]["number"] == 0
+
+
 def test_cli_takes_repo_or_origin(monkeypatch):
     seen = []
     monkeypatch.setattr(pause.gitutil, "github_repo", lambda: "o/origin")

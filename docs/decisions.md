@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Work skipped for a limit or a pause is picked up again
+
+- The lead skill said a refused item "comes back with the next event", but the queue
+  reports each change once, so a `ready` issue skipped while the one engineer was busy was
+  never offered again. And no event told the lead a PR had merged, which is when it
+  releases the claim (and the engineer slot frees).
+- Now: the watcher queues `pr-closed` (once per PR, with `merged`), and `agt resume`
+  queues `resumed`. For both, the lead skill's new section 9 releases the claim (for a PR),
+  then delegates the oldest unclaimed `ready` issues as far as the limits allow. Capacity
+  only frees on those two events, so nothing waits for an event that never comes.
+
 ## agt watch: pull requests (phase 6, second half)
 
 - Open PRs are read in full each poll (one list, plus reviews and check runs per PR); with
