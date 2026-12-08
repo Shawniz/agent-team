@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## review-pr: one review per SHA, rounds counted from verdict lines
+
+- The review is posted with `gh api .../pulls/<PR>/reviews` and an explicit `commit_id`, so
+  it is pinned to the SHA reviewed (`gh pr review` can't pin one). The diff is re-checked
+  against `headRefOid` before posting; a moved head restarts the review.
+- Rounds are counted from the reviewer's own `Review of <SHA>:` verdict comments rather than
+  by review author, because the reviewer bot's login depends on the App name the owner chose.
+- An `APPROVE` is checked with `reviewDecision`; if it doesn't read `APPROVED`, the verdict
+  line says the approval isn't eligible and the verdict is chat-only (SPEC 6.3). If
+  `agt as reviewer` fails, the skill posts nothing under another identity.
+- VERIFY in phase 8 (dry runs): the review payload with inline `comments` as written in the
+  skill, and `reviewDecision` after a reviewer approval on a repo with the review ruleset.
+
 ## work-issue: no approval gate for routine work; questions go to the lead
 
 - The gate is `ready` plus this engineer's `in-progress:<engineer>` claim; issue-lint is no
