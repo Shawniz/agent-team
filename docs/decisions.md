@@ -13,6 +13,22 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - `agt handoff` refuses a PR that isn't merge-ready (approval on an older SHA, a required
   check not green): the rule is code, not prose in the lead skill.
 
+## Handoff summary: what makes a PR merge-ready
+
+- Approved: the last APPROVED or CHANGES_REQUESTED review on the head SHA is an approval
+  (comment-only reviews don't count either way), and the reviewer's latest `Review of <SHA>:`
+  verdict comment on that SHA starts `approve,` and doesn't say the approval isn't eligible.
+  Rounds are all verdict comments on the PR, as review-pr counts them.
+- Required checks are read from the base branch's active rules
+  (`GET /repos/{repo}/rules/branches/{base}`), so they match what GitHub enforces. Each is
+  looked up in the head SHA's check runs (latest run per name), then in commit statuses.
+  `success`, `neutral` and `skipped` pass, as GitHub counts them; no required checks at all
+  is a problem, not a pass.
+- Acceptance criteria are the checklist under the PR body's "Acceptance criteria" heading or
+  bold label (work-issue's PR format); none, or any unticked, is a problem.
+- Tried read-only on sandbox PR #8: its rules, check runs and the reviewer bot's approval
+  read as expected.
+
 ## agt escalate: comment, label, banner
 
 - The comment starts with `<!-- agt:escalation -->` (for the watcher), @mentions the repo
