@@ -178,6 +178,9 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   approving review, stale approvals dismissed, no force-push or deletion) has no bypass at
   all. "agt: only the owner merges" (`update` rule) is bypassed by the admin role, and only
   via pull requests.
+- **The last push must be approved by someone other than its pusher**
+  (`require_last_push_approval`, phase 4): the reviewer App has Contents: write so its
+  approval counts, and must not approve a change it pushed itself.
 - **Required status checks are left out** until the shared workflows exist (phase 3):
   requiring a check nothing reports would block every merge.
 - **Matching** compares only the fields agt sets. GitHub adds defaults to `pull_request`
