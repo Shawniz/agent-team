@@ -28,12 +28,13 @@ For each role, at <https://github.com/settings/apps/new>:
 
       | App | Contents | Pull requests | Issues | Checks |
       |---|---|---|---|---|
-      | lead | Read | Read | Read and write | Read |
+      | lead | Read | Read and write | Read and write | Read |
       | engineer | Read and write | Read and write | Read and write | Read |
       | reviewer | Read and write | Read and write | Read | Read |
 
       The reviewer needs Contents write: GitHub counts approvals only from accounts that can
-      push. Its role keeps it to reviewing. The engineer needs Issues write to comment on its
+      push. Its role keeps it to reviewing. The lead needs Pull requests write to comment on
+      PRs (handoffs, its decisions); with Contents read it still can't merge or approve. The engineer needs Issues write to comment on its
       issue (questions for the lead); its role forbids filing or editing issues.
 - [ ] **Where can this GitHub App be installed?** *Only on this account*.
 - [ ] Create it, note the **App ID** (top of its *General* page), then *Generate a private
@@ -113,6 +114,13 @@ With Issues read, the engineer bot can't post its questions for the lead on the 
       target `refs/tags/v*.*.*` (fnmatch: `v*.*.*`), enforcement Active, rules "Restrict
       updates" and "Restrict deletions", no bypass. The moving `vX.Y` tags stay unprotected
       (see `docs/release.md`).
+
+## Phase 7: lead App comments on PRs
+
+- [x] The lead App's page: *Permissions & events* → *Repository permissions* → *Pull
+      requests: Read and write* → *Save changes*; then GitHub → Settings → Applications →
+      the lead App → *Configure* → accept the new permissions. `agt doctor` reports
+      `app lead: ok` afterwards.
 
 ## Phase 7: notifications
 
