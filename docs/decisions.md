@@ -71,6 +71,11 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   is `GET /app`'s slug + `[bot]`; its commit email `<id>+<login>@users.noreply.github.com`
   uses `GET /users/<login>`. Live on the sandbox: all three roles minted a token
   (`agt-team-lead[bot]`, `agt-team-engineer[bot]`, `agt-team-reviewer[bot]`).
+- **`agt doctor` checks each App** with its own JWT through `GET /repos/{o}/{r}/installation`:
+  keychain item present (read without the secret), installed on the repo (404 = missing), key
+  belongs to the App ID (401 = differs), installation ID as in `apps.toml`, and permissions
+  exactly SPEC 10's plus `metadata: read` (extra permissions count as differs). Live on the
+  sandbox: all three `ok`.
 ## Release refs: immutable vX.Y.Z, moving vX.Y
 
 - Each release is an annotated `vX.Y.Z` tag (never moved) plus a `vX.Y` tag moved to the
