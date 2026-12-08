@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Event queue and `agt events`
+
+- One JSON file per event in `<state>/events/`, moved to `events/done/` when the lead acks it.
+  Fields: `id`, `kind`, `key`, `repo`, `number`, `at` (UTC), `data`.
+- **Dedupe by key, for good:** the id is a hash of a key naming the change, and a key is
+  never queued twice, even after its ack. So keys must name a change, not a state: the
+  watcher (next PR) puts the head SHA, review id or comment id in them.
+- The lead reads `agt events --json` and acks with `agt events --ack <id>...`; this is the
+  interface the lead skill (phase 5) uses. Writes are a rename of a finished temp file, so
+  the lead never reads half an event while the watcher writes.
+- `done/` is never pruned yet; it grows by one small file per change. Pruning waits until
+  its size matters.
 ## Phase 7 plan: escalate and handoff
 
 - PRs: (1) `agt escalate`; (2) the handoff summary, gathered and checked; (3) `agt handoff`
