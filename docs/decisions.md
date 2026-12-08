@@ -14,6 +14,45 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   the lead never reads half an event while the watcher writes.
 - `done/` is never pruned yet; it grows by one small file per change. Pruning waits until
   its size matters.
+## Phase 7 plan: escalate and handoff
+
+- PRs: (1) `agt escalate`; (2) the handoff summary, gathered and checked; (3) `agt handoff`
+  posts it and notifies; (4) live run on the sandbox (done when the owner receives a
+  complete handoff). Runs alongside the rest of phase 6; neither depends on the watcher.
+- The owner is notified by a macOS banner (owner's choice: they work at the laptop), on top
+  of the comment, which @mentions the repo owner. A failed banner is an error after posting,
+  not a silent skip.
+- `agt handoff` refuses a PR that isn't merge-ready (approval on an older SHA, a required
+  check not green): the rule is code, not prose in the lead skill.
+
+## Handoff summary: what makes a PR merge-ready
+
+- Approved: the last APPROVED or CHANGES_REQUESTED review on the head SHA is an approval
+  (comment-only reviews don't count either way), and the reviewer's latest `Review of <SHA>:`
+  verdict comment on that SHA starts `approve,` and doesn't say the approval isn't eligible.
+  Rounds are all verdict comments on the PR, as review-pr counts them.
+- Required checks are read from the base branch's active rules
+  (`GET /repos/{repo}/rules/branches/{base}`), so they match what GitHub enforces. Each is
+  looked up in the head SHA's check runs (latest run per name), then in commit statuses.
+  `success`, `neutral` and `skipped` pass, as GitHub counts them; no required checks at all
+  is a problem, not a pass.
+- Acceptance criteria are the checklist under the PR body's "Acceptance criteria" heading or
+  bold label (work-issue's PR format); none, or any unticked, is a problem.
+- Tried read-only on sandbox PR #8: its rules, check runs and the reviewer bot's approval
+  read as expected.
+
+## agt escalate: comment, label, banner
+
+- The comment starts with `<!-- agt:escalation -->` (for the watcher), @mentions the repo
+  owner (a personal account, SPEC 2), and gives the decision, numbered options, the
+  recommendation and the escalation test met. Then `needs-owner` is added.
+- `--test {1-4}` is required, so every escalation names the test that justifies it; the lead
+  skill's call gains it. At least two options, none blank: one option is not a decision.
+- Comment first, then label: a failure in between leaves an explained comment, not an
+  unexplained label. Re-running posts a second comment (escalations aren't deduplicated).
+- The banner is `osascript display notification`, with the text passed as arguments so it
+  can't run as AppleScript. VERIFY on the sandbox run: the banner shows when agt runs from a
+  headless session (macOS may need notifications allowed for Script Editor).
 
 ## Per-repo state folder; pause; ETags kept across restarts
 
