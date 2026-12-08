@@ -67,8 +67,8 @@ The owner commented on, or removed `needs-owner` from, an item you escalated. Re
 The reviewer approved the PR's current head SHA and every required check is green.
 
 1. Read the PR's **Follow-ups** and file the ones with evidence through **draft-issue** (from-an-agent mode). Comment on the PR with the issues filed.
-2. Note any decision in the PR that still needs the owner (an escalation test met). None is the normal case.
-3. `agt handoff <PR>`.
+2. `agt handoff <PR>`, adding `--owner-decision "<the decision and the test it meets>"` if the PR holds a decision that still needs the owner (an escalation test met). None is the normal case.
+3. If it prints NOT READY, the PR isn't merge-ready after all: handle each problem it lists in the section above that covers it.
 
 When the PR is merged or closed, `agt release <N>` frees the issue's claim.
 

@@ -54,6 +54,19 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - `agt handoff` refuses a PR that isn't merge-ready (approval on an older SHA, a required
   check not green): the rule is code, not prose in the lead skill.
 
+## agt handoff: posted once per SHA
+
+- Not merge-ready → `NOT READY` and each problem, exit 1, nothing posted. The lead skill
+  routes each problem back to its section.
+- The comment's first line is `<!-- agt:handoff <SHA> -->`; a re-run on the same SHA prints
+  the earlier comment's link and posts nothing (no second banner). A new SHA (approved and
+  green again) gets its own handoff.
+- It @mentions the repo owner and covers SPEC 8's list: PR link and title, issues closed,
+  verdict line, SHA reviewed, rounds, each required check, the ticked criteria (with their
+  covering tests, as work-issue writes them), and `--owner-decision` (default "none").
+- Banner title `agt: <repo>#<N> ready to merge`; a failed banner is an error after posting,
+  as for escalate.
+
 ## Handoff summary: what makes a PR merge-ready
 
 - Approved: the last APPROVED or CHANGES_REQUESTED review on the head SHA is an approval

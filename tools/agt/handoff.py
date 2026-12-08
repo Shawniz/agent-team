@@ -1,20 +1,34 @@
-"""handoff: the merge-ready summary of a pull request (SPEC 8).
+"""handoff: hand a merge-ready pull request to the owner (SPEC 8).
+
+    agt handoff <pr> [--owner-decision TEXT]
+
 
 `gather` reads what the owner needs for a merge decision: the PR and the issues it closes,
 the reviewer's verdict on the head SHA and the rounds taken, each required check on that
 SHA, and the acceptance criteria ticked in the PR body. `Summary.problems` lists every
-reason the PR isn't merge-ready; a handoff is only posted when there are none.
+reason the PR isn't merge-ready; a handoff is only posted when there are none. Otherwise it
+prints NOT READY and each problem, and exits 1.
+
+The handoff is a PR comment that @mentions the repo owner, plus a banner on this Mac. It is
+posted once per head SHA: its first line is a hidden marker naming the SHA, and a re-run on
+the same SHA posts nothing. --owner-decision names a decision in the PR still needing the
+owner (default: none). <pr> is a number (in the origin remote's repo) or owner/name#number.
+Run it as the lead: `agt as lead -- agt handoff <pr>`.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from agt import github
+from agt import github, gitutil, notify
+from agt.errors import AgtError
 from agt.pr_issue import closing_refs
 
 VERDICT = "Review of "
+MARKER = "<!-- agt:handoff {sha} -->"
 PASSING = {"success", "neutral", "skipped"}  # conclusions GitHub counts as passing
 SECTION = re.compile(r"^\s*(?:#{1,6}\s+(.+?)|\*\*([^*]+?)\*\*.*?)\s*$")  # heading or **Label:**
 CRITERION = re.compile(r"^\s*[-*]\s+\[([ xX])\]\s+(.+?)\s*$")
@@ -42,6 +56,7 @@ class Summary:
     rounds: int
     checks: list[Check]
     criteria: list[tuple[bool, str]] = field(default_factory=list)
+    handed_off: str | None = None  # link to an earlier handoff of this SHA
 
     def problems(self) -> list[str]:
         found = []
@@ -124,11 +139,10 @@ def _checks(gh: github.GitHub, repo: str, base: str, sha: str) -> list[Check]:
 def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
     pr = gh.get(f"/repos/{repo}/pulls/{number}")
     sha, base, body = pr["head"]["sha"], pr["base"]["ref"], pr["body"] or ""
-    verdicts = [
-        c["body"].strip()
-        for c in gh.paginate(f"/repos/{repo}/issues/{number}/comments")
-        if c["body"].startswith(VERDICT)
-    ]
+    comments = gh.paginate(f"/repos/{repo}/issues/{number}/comments")
+    verdicts = [c["body"].strip() for c in comments if c["body"].startswith(VERDICT)]
+    marker = MARKER.format(sha=sha)
+    earlier = [c["html_url"] for c in comments if c["body"].startswith(marker)]
     on_head = [v[len(f"{VERDICT}{sha}: ") :] for v in verdicts if v.startswith(f"{VERDICT}{sha}: ")]
     return Summary(
         repo=repo,
@@ -145,4 +159,62 @@ def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
         rounds=len(verdicts),
         checks=_checks(gh, repo, base, sha),
         criteria=criteria(body),
+        handed_off=earlier[0] if earlier else None,
     )
+
+
+def comment(s: Summary, owner_decision: str) -> str:
+    checks = "\n".join(f"  - {c.name}: {c.state}" for c in s.checks)
+    ticked = "\n".join(f"  - [x] {text}" for _, text in s.criteria)
+    return (
+        f"{MARKER.format(sha=s.sha)}\n"
+        f"@{s.repo.split('/')[0]} **Ready for your merge decision:** [{s.title}]({s.url})\n\n"
+        f"- **Closes:** {', '.join(s.issues)}\n"
+        f"- **Review:** {s.verdict} SHA reviewed: `{s.sha}`. Rounds taken: {s.rounds}.\n"
+        f"- **Required checks:**\n{checks}\n"
+        f"- **Acceptance criteria** (covering tests in each line):\n{ticked}\n"
+        f"- **Still needs your judgement:** {owner_decision}"
+    )
+
+
+def handoff(
+    gh: github.GitHub,
+    repo: str,
+    number: int,
+    owner_decision: str = "none",
+    *,
+    banner: Callable[[str, str], None] = notify.banner,
+) -> int:
+    if not owner_decision.strip():
+        raise AgtError("--owner-decision is empty", code=2)
+    s = gather(gh, repo, number)
+    if problems := s.problems():
+        print(f"NOT READY: {repo}#{number}")
+        for problem in problems:
+            print(f"- {problem}")
+        return 1
+    if s.handed_off:
+        print(f"HANDED OFF: {repo}#{number} at {s.sha} (already)")
+        print(s.handed_off)
+        return 0
+    posted = gh.post(
+        f"/repos/{repo}/issues/{number}/comments", {"body": comment(s, owner_decision)}
+    )
+    print(f"HANDED OFF: {repo}#{number} at {s.sha}")
+    print(posted["html_url"])
+    try:
+        banner(f"agt: {repo}#{number} ready to merge", s.title)
+    except AgtError as e:
+        raise AgtError(f"handoff posted on {repo}#{number}, but {e}") from e
+    return 0
+
+
+def main(argv: list[str], prog: str = "agt handoff") -> int:
+    parser = argparse.ArgumentParser(prog=prog, description="hand a merge-ready PR to the owner")
+    parser.add_argument("pr", help="PR number, or owner/name#number")
+    parser.add_argument(
+        "--owner-decision", default="none", help="a decision in the PR still needing the owner"
+    )
+    args = parser.parse_args(argv)
+    repo, number = gitutil.issue_ref(args.pr, what="pr")
+    return handoff(github.GitHub(github.token()), repo, number, args.owner_decision)
