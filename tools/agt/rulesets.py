@@ -38,7 +38,7 @@ RULESETS = [
                     "required_approving_review_count": 1,
                     "dismiss_stale_reviews_on_push": True,
                     "require_code_owner_review": False,
-                    "require_last_push_approval": False,
+                    "require_last_push_approval": True,  # the reviewer can push (SPEC 10)
                     "required_review_thread_resolution": False,
                 },
             },

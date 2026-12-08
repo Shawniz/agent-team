@@ -144,3 +144,10 @@ def test_newly_configured_project_check_updates_the_ruleset(api, gh, capsys):
     rulesets.ensure_rulesets(gh, "o/r", project_checks=["test"])
     assert writes(api) == [(f"PUT {RS}/1", rulesets.wanted(["test"])[0])]
     assert "ruleset agt: review: updated\n" in capsys.readouterr().out
+
+
+def test_review_needs_an_approval_of_the_last_push_by_someone_else():
+    """The reviewer App can push (SPEC 10), so it must not approve its own push."""
+    rule = next(r for r in REVIEW["rules"] if r["type"] == "pull_request")
+    assert rule["parameters"]["require_last_push_approval"] is True
+    assert rule["parameters"]["dismiss_stale_reviews_on_push"] is True
