@@ -14,6 +14,26 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   cost a review round, since a push dismisses stale approvals.
 - Released as 0.1.1, because the stubs call `@v0.1`: requiring pr-checks before `v0.1` has
   `pr-checks.yml` would block every merge.
+## Reusable pr-checks workflow
+
+- `.github/workflows/pr-checks.yml` has three jobs, each installing agt from the workflow's
+  own commit: `pr-size` (`pr-size --base origin/<base>`), `pr-issue` (new `agt pr-issue`)
+  and `protected-paths` (`agt protected` on the PR's changed files).
+- **No `run-checks`** (owner's decision): the project's own CI runs its tests; the "agt:
+  review" ruleset will require those checks by name instead (phase 3 PR 6).
+- **`agt pr-issue`**: the PR description must close an issue with a GitHub closing keyword
+  (`Closes #7`, `fixes o/r#7`), and every issue named that way must exist and be an issue.
+  A 404 is a failure of the PR; other GitHub errors are errors.
+- **protected-paths is a flag, not a gate**: it fails (red) when the PR touches a protected
+  path, so the lead sees it, but it won't be a required check: such changes are allowed
+  once the lead approves them.
+- `agt setup` writes the stub `.github/workflows/agt-pr-checks.yml` (pull_request opened,
+  edited, synchronize, reopened; one run per PR, newer cancels older).
+- VERIFY done on the sandbox (temporary PR #6, closed, branch deleted; stub calling this
+  branch): check names are `pr-checks / pr-size`, `pr-checks / pr-issue`,
+  `pr-checks / protected-paths` (caller job / called job). With no issue link: pr-size green
+  (20 lines), pr-issue red, protected-paths red (`.github/` changed). After editing the
+  description to `Closes #5`, the `edited` event re-ran it and pr-issue was green.
 
 ## agt setup writes the workflow stubs; phase 3 done
 

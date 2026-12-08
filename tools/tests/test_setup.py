@@ -158,11 +158,12 @@ def test_agentconfig_pins_the_installed_major_minor(monkeypatch):
     assert text.count("version = ") == 1
 
 
-def test_workflow_stub_calls_this_repos_workflow_at_the_pin():
-    text = setup.file_content("workflows/issue-lint.yml", "2.3")
-    assert "    uses: Shawniz/agent-team/.github/workflows/issue-lint.yml@v2.3\n" in text
+@pytest.mark.parametrize("name", ["issue-lint.yml", "pr-checks.yml"])
+def test_workflow_stub_calls_this_repos_workflow_at_the_pin(name):
+    text = setup.file_content(f"workflows/{name}", "2.3")
+    assert f"    uses: Shawniz/agent-team/.github/workflows/{name}@v2.3\n" in text
     here = Path(__file__).resolve().parents[2]
-    assert (here / ".github" / "workflows" / "issue-lint.yml").is_file()
+    assert (here / ".github" / "workflows" / name).is_file()
 
 
 def test_project_pin_is_read_from_agentconfig():

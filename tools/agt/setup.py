@@ -39,6 +39,7 @@ FILES = [
     (".github/ISSUE_TEMPLATE/config.yml", "ISSUE_TEMPLATE/config.yml", True),
     (".agentconfig", "agentconfig", False),  # the project's own settings once written
     (".github/workflows/agt-issue-lint.yml", "workflows/issue-lint.yml", True),
+    (".github/workflows/agt-pr-checks.yml", "workflows/pr-checks.yml", True),
 ]
 # owner/name of agent-team, whose reusable workflows the stubs call.
 AGT_REPO = version_check.REPO_URL.removeprefix("https://github.com/")
