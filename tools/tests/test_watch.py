@@ -217,6 +217,7 @@ def test_loop_survives_github_errors_renews_the_token_and_prunes(api, make, caps
     api.on(OPEN, Reply(502, {"message": "Bad Gateway"}), Reply(body=[issue(1, "ready")]))
     renewals = []
     sleeps = []
+    woken = []
 
     def sleep(seconds):
         sleeps.append(seconds)
@@ -232,6 +233,7 @@ def test_loop_survives_github_errors_renews_the_token_and_prunes(api, make, caps
             interval=60,
             keep=123,
             renew=lambda: renewals.append(1),
+            after_poll=lambda: woken.append(1),
             sleep=sleep,
             clock=lambda: next(ticks),
         )
@@ -241,6 +243,7 @@ def test_loop_survives_github_errors_renews_the_token_and_prunes(api, make, caps
     assert renewals == [1, 1]
     assert sleeps == [60, 60]
     assert pruned == [123]  # once, after PRUNE_EVERY
+    assert woken == [1, 1]  # the lead is checked after every poll, failed or not
 
 
 @pytest.mark.parametrize(

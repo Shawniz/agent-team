@@ -50,6 +50,7 @@ class Queue:
             "repo": self.repo,
             "number": number,
             "at": at,
+            "queued_ns": time.time_ns(),  # orders events queued within the same second
             "data": data or {},
         }
         with tempfile.NamedTemporaryFile("w", dir=self.dir, suffix=".tmp", delete=False) as f:
@@ -59,7 +60,7 @@ class Queue:
 
     def pending(self) -> list[dict]:
         found = [json.loads(p.read_text()) for p in self.dir.glob("*.json")]
-        return sorted(found, key=lambda e: (e["at"], e["id"]))
+        return sorted(found, key=lambda e: (e["at"], e.get("queued_ns", 0), e["id"]))
 
     def prune(self, max_age: float) -> int:
         """Delete handled events queued more than `max_age` seconds ago; return how many."""
