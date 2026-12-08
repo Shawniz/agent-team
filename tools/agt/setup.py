@@ -87,19 +87,24 @@ def file_content(template: str, pin: str | None = None) -> str:
     return text
 
 
-def agentconfig_pin(entry: dict) -> str | None:
-    """agt.version in a contents-API .agentconfig entry, or None if it pins none."""
+def agentconfig_values(entry: dict, key: str) -> list[str]:
+    """All values of `key` in a contents-API .agentconfig entry (empty if unset)."""
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / ".agentconfig"
         file.write_text(decoded(entry))
-        values = config.read(file, "agt.version")
-    return values[-1].strip() if values else None
+        values = config.read(file, key, all_values=True)
+    return [v.strip() for v in values or []]
 
 
-def project_pin(gh: github.GitHub, repo: str, branch: str) -> str | None:
-    """agt.version from the project's .agentconfig on `branch` (the installed X.Y if there is
-    no .agentconfig yet); None if it pins no valid version."""
-    entry = read_file(gh, repo, branch, ".agentconfig")
+def agentconfig_pin(entry: dict) -> str | None:
+    """agt.version in a contents-API .agentconfig entry, or None if it pins none."""
+    values = agentconfig_values(entry, "agt.version")
+    return values[-1] if values else None
+
+
+def project_pin(entry: dict | None) -> str | None:
+    """agt.version from the project's .agentconfig entry (the installed X.Y if there is no
+    .agentconfig yet); None if it pins no valid version."""
     if entry is None:
         return installed_pin()
     pin = agentconfig_pin(entry)
@@ -153,7 +158,8 @@ def run(gh: github.GitHub, repo: str, *, apply: bool = True) -> bool:
     branch = gh.get(f"/repos/{repo}")["default_branch"]  # fails clearly if not visible
     print(f"{'Setting up' if apply else 'Checking'} {repo} (default branch {branch})")
     ok = ensure_labels(gh, repo, apply=apply)
-    pin = project_pin(gh, repo, branch)
+    agentconfig = read_file(gh, repo, branch, ".agentconfig")
+    pin = project_pin(agentconfig)
     if pin is None:
         if apply:
             raise AgtError(f"{repo}'s .agentconfig has no valid agt.version (X.Y); fix it first")
@@ -164,7 +170,8 @@ def run(gh: github.GitHub, repo: str, *, apply: bool = True) -> bool:
             continue
         text = file_content(template, pin)
         ok &= ensure_file(gh, repo, branch, path, text, overwrite, apply=apply)
-    ok &= rulesets.ensure_rulesets(gh, repo, apply=apply)
+    checks = agentconfig_values(agentconfig, "review.requiredCheck") if agentconfig else []
+    ok &= rulesets.ensure_rulesets(gh, repo, project_checks=checks, apply=apply)
     return ok
 
 
