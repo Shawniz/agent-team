@@ -41,7 +41,7 @@ Check, and note each problem as a finding:
 
 ## 4. The Design section, last
 
-Now read the PR's **Design** and **Self-review notes**. Drop or downgrade any finding that is a deliberate, stated trade-off you accept; keep it if the reasoning doesn't hold, and say why.
+Now read the PR's **Design** and **Self-review notes**, and the lead's decisions on the PR. A finding the lead overruled is not raised again. Drop or downgrade any finding that is a deliberate, stated trade-off you accept; keep it if the reasoning doesn't hold, and say why.
 
 ## 5. Classify
 

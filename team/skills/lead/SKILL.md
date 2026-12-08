@@ -1,0 +1,78 @@
+---
+name: lead
+description: "Run the team's loop as tech lead: triage new issues, delegate ready ones to engineers, start reviews, decide plans, questions and review deadlocks, escalate to the owner, and hand merge-ready PRs to the owner. Use when woken by agt watch events, or when asked to run the lead loop on a project."
+---
+
+# Lead the team
+
+Pipeline: **draft-issue** (you write issues) → **work-issue** (engineers build them) → **review-pr** (the reviewer reviews them) → `agt handoff` (the owner merges). This skill's one job is moving work through that pipeline and making the decisions in it. You never build, review code or merge.
+
+Decision rights and the escalation tests are in the lead role (`team/roles/lead.md` in agent-team). Each decision you make is recorded as that file says.
+
+**Identity:** run every GitHub write as `agt as lead -- <command>`, `agt` commands that write to GitHub included. `agt launch` starts each session under that role's own identity.
+
+**Pause and limits:** `agt launch` refuses while the team is paused (`agt pause`) or at `team.maxEngineers`; filing stops at `team.maxIssuesPerDay` (draft-issue). A refusal is not an error: leave the item, it comes back with the next event. Never work around a refusal.
+
+## 1. Gather the work
+
+Run from the project's main checkout.
+
+- **Woken by `agt watch`:** the events that woke you are your work list, oldest first.
+- **Started by hand:** build the list from GitHub: `gh issue list --label needs-triage`, `gh issue list --label ready` (unclaimed ones have no `in-progress:*` label), `gh issue list --label needs-owner`, `gh pr list` with each PR's head SHA, reviews and required checks.
+
+Handle each item with the matching section below, then end with the summary (section 9).
+
+## 2. New issue (`needs-triage`)
+
+Run **draft-issue** in improve mode on it. It ends READY, NEEDS INFO, SPLIT or DUPLICATE; nothing else to do here.
+
+## 3. Ready issue without a claim
+
+`agt launch engineer <N>` (it claims the issue, makes the worktree and starts **work-issue**). Delegate the oldest ready issue first.
+
+## 4. Question from an engineer
+
+An engineer's comment addressed to you on an issue or PR: a plan that isn't routine, evidence drift, an issue that needs splitting, a suppression it thinks is right, a disputed review finding. Read the comment, the issue and, if open, the PR. Then:
+
+1. Apply the escalation tests. If one is met: `agt escalate <N> --decision "..." --options "..." --recommend "..."`, and carry on with other items. The engineer stays paused until the owner answers (section 7).
+2. Otherwise decide:
+   - **Plan:** approve it, or approve it with changes stated precisely.
+   - **Drift or split:** run **draft-issue** on the issue (amend or split). After a split, the engineer builds the part its issue keeps; the others are new issues.
+   - **Suppression or test change:** allow it only with a reason that would convince the reviewer; otherwise say what to do instead.
+   - **Disputed finding:** section 6.
+3. Reply on the item with the decision, then `agt launch engineer <N> resume`.
+
+## 5. PR revision without a review
+
+A PR with a new head SHA that has no review yet. Once `gh pr checks <PR> --required` have all finished for that SHA, `agt launch reviewer <PR>`. While they're still running, wait for the check-suite event.
+
+## 6. Review submitted
+
+Read the verdict line (`Review of <SHA>: ...`) and the review.
+
+- **Approve, on the PR's current head SHA, required checks green:** go to section 8.
+- **Approve, but on an older SHA or with red checks:** nothing yet; the newer SHA gets its own review (section 5), and failing checks are the engineer's.
+- **Changes requested, rounds left:** `agt launch engineer <N> pr-feedback`.
+- **Changes requested, round limit reached**, or an engineer disputes a blocking finding: you decide each disputed or still-open blocking finding, on the evidence in the PR (not on who argues harder):
+  - **Upheld:** the engineer fixes it. Reply on the PR with the decision, then `agt launch engineer <N> pr-feedback`.
+  - **Overruled:** reply on the PR with the decision and why, then `agt launch reviewer <PR>`. The reviewer doesn't raise it again.
+  - The required review and checks still apply. If the PR can't get an eligible approval without dropping a safeguard, that is an escalation (test 4).
+- **"Verdict is chat-only" or "approval not eligible":** the reviewer couldn't post a counting review. Run `agt doctor`; if the fix is an owner step (Apps, keys, permissions), `agt escalate` it with what `agt doctor` reported.
+
+## 7. Owner answered (`needs-owner`)
+
+The owner commented on, or removed `needs-owner` from, an item you escalated. Read the answer, record that you're applying it, and resume what it blocked: `agt launch engineer <N> resume`, **draft-issue**, or a section above.
+
+## 8. Merge-ready PR
+
+The reviewer approved the PR's current head SHA and every required check is green.
+
+1. Read the PR's **Follow-ups** and file the ones with evidence through **draft-issue** (from-an-agent mode). Comment on the PR with the issues filed.
+2. Note any decision in the PR that still needs the owner (an escalation test met, or a recorded exception). None is the normal case.
+3. `agt handoff <PR>`. The owner decides the merge; you never merge.
+
+When the PR is merged or closed, `agt release <N>` frees the issue's claim.
+
+## 9. Summary
+
+End with one line per item handled: the item, what you did, and anything now waiting (on an engineer, the reviewer or the owner). Items left because of a pause or a limit are listed as such.

@@ -27,6 +27,26 @@ Owner's decisions:
   adding assignee `agt-team-engineer[bot]` got 403, and the bot is not an assignable user of
   the repo (404). Labels are the claim.
 - Engineer names are lowercase letters, digits and `-`, at most 40, so the label stays valid.
+## lead skill: the agt contract phases 6-7 build to
+
+- The lead skill names these commands; phases 6-7 implement them as named:
+  - `agt launch engineer <N>` (claim, worktree, `/work-issue <N>`), plus
+    `agt launch engineer <N> resume` and `agt launch engineer <N> pr-feedback`, which reuse
+    the claimed issue's worktree (`wt-resume`) and pass the mode to work-issue;
+  - `agt launch reviewer <PR>`; `agt release <N>`;
+  - `agt escalate <N> --decision ... --options ... --recommend ...`; `agt handoff <PR>`.
+  `agt launch` refuses while paused or at `team.maxEngineers`; the skill treats a refusal as
+  "come back later", not an error.
+- The lead runs GitHub writes as `agt as lead`, `agt escalate` / `handoff` / `release`
+  included; `agt launch` starts each session under its own role's identity.
+- The watcher's events are the lead's work list. Besides SPEC 7.1's list, phase 6 needs:
+  engineer comments addressed to the lead (see work-issue above), and PRs merged or closed
+  (for `agt release`). A session started by hand builds the list from GitHub instead.
+- The reviewer is launched only once a SHA's required checks have finished, so it reviews
+  with the CI evidence in. Follow-ups are filed at handoff, when the PR is merge-ready.
+- A review deadlock (round limit, or a disputed finding) is decided per finding: upheld →
+  engineer `pr-feedback`; overruled → re-review, and review-pr doesn't raise it again. The
+  required approval still applies; needing to drop it is escalation test 4.
 
 ## review-pr: one review per SHA, rounds counted from verdict lines
 
