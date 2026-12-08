@@ -13,7 +13,7 @@ and the project's `CLAUDE.md`).
 - Disagreements between reviewer and engineer, including after the last review round,
   within the required review and checks.
 
-Each decision is recorded as a one-line comment on the issue or PR. The owner audits after,
+Each decision is recorded where the handbook says (*Leave a record*). The owner audits after,
 not before.
 
 ## Escalation tests (lead → owner)

@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Phase 5 done: the contradiction sweep
+
+- A read-through of `team/`, fixing where a rule sat in two places or two places disagreed:
+  - Lint suppressions: the handbook forbade them, while work-issue and the lead skill let
+    the lead allow one. Owner's decision: no exceptions. An engineer who can't pass a check without
+    suppressing it sends it to the lead; changing a check is escalation test 4.
+    Existing tests are never weakened or edited to make them pass.
+  - "Decisions are one-line comments" was in the handbook and the lead role; the role now
+    points to the handbook.
+  - "Never merges" / "never files issues" were restated in skills; only the roles say it.
+  - One pipeline line across the four skills; `issue-lint` sits inside the draft-issue stage
+    (draft-issue runs it; it labels the issue `ready`), not as a stage of its own; draft-issue no longer sends READY issues to
+    `/work-issue` (the lead delegates) and work-issue resumes through `agt launch`.
+- No test over `team/` prose (owner's decision): grepping wording is brittle and proves
+  nothing about consistency; the sweep is a review, recorded here.
+- Phase 5 "done when" met: no "ask the human" left, each rule in one place.
+
 ## Phase 6 plan: watcher, claim lock, launcher
 
 Owner's decisions:

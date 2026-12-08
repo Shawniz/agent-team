@@ -13,7 +13,8 @@ Principles every role works by. Who decides what is in `roles/`; how each job is
 3. **Tests prove the criteria.** Every acceptance criterion is covered by a test that checks
    behaviour. Tests are written first and fail for the right reason before the code exists.
 4. **No suppression to get green.** No ignore comments, weakened tests or edited linter config
-   to make a check pass. Errors surface; nothing fails silently.
+   to make a check pass, ever: the code changes until it passes. Errors surface; nothing
+   fails silently. Changing a check itself is the owner's decision (`roles/lead.md`, test 4).
 5. **Deterministic over prose.** If a rule can be checked by a script, it is a script (`agt`,
    CI, rulesets), not a sentence someone must remember.
 6. **One job per skill.** A skill does one thing and hands off; it calls `agt` commands
