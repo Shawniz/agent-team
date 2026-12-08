@@ -2,6 +2,23 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## work-issue: no approval gate for routine work; questions go to the lead
+
+- The gate is `ready` plus this engineer's `in-progress:<engineer>` claim; issue-lint is no
+  longer run by the engineer (the workflow owns `ready`). A hand-started session claims with
+  `agt claim <N> engineer`, so `engineer` is the default engineer name.
+- `agt routine` replaces the approval gate. Not routine → the plan goes to the lead as an issue
+  comment and the session ends; the lead's answer resumes it (`/work-issue <N> resume`). The
+  old `async` mode is gone: its plan comment is only needed when the lead must approve.
+- Reviewer findings: a push (new SHA) is the re-review request, since the watcher starts a
+  review on any SHA without one. A disputed blocking finding goes to the lead.
+- CI wait: `gh pr checks --required --watch --interval 300` until the watcher can deliver CI
+  events to engineers.
+- For phase 6: the watcher (SPEC 7.1) must also wake the lead on engineer comments addressed
+  to it (plans, drift, disputes), and the launcher must resume the engineer after the lead
+  answers. Neither is in 7.1's watch list yet; how a comment is addressed to the lead is
+  decided there, and work-issue's "send it to the lead" paragraph changes to match.
+
 ## draft-issue: the lead files; only the workflow sets `ready`
 
 - The lead files, amends, splits and closes duplicates without asking (SPEC 4.2), as its own
