@@ -107,4 +107,4 @@ def test_outside_the_checkout_needs_source(run_tool, repo):
 
 def test_this_repos_skills_are_valid():
     names = [s.name for s in install.find_skills(REPO)]
-    assert {"draft-issue", "work-issue"} <= set(names)
+    assert {"draft-issue", "work-issue", "review-pr"} <= set(names)
