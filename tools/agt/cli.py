@@ -18,12 +18,14 @@ from agt.errors import AgtError
 # name -> (module, one-line help)
 COMMANDS: dict[str, tuple[str, str]] = {
     "as": ("agt.as_role", "run a command as a role's bot (lead, engineer, reviewer)"),
+    "claim": ("agt.claim", "claim an issue for an engineer (the in-progress:<engineer> label)"),
     "doctor": ("agt.doctor", "report what's missing or misconfigured for a project"),
     "install": ("agt.install", "link the team's skills into the Claude and Codex skill folders"),
     "issue-lint": ("agt.issue_lint", "check an issue against the quality bar"),
     "protected": ("agt.protected", "fail if any file is under a protected path"),
     "pr-issue": ("agt.pr_issue", "fail unless a PR links the issue it closes"),
     "pr-size": ("agt.pr_size", "fail if the branch diff is over the line budget"),
+    "release": ("agt.release", "remove an issue's in-progress:* claim"),
     "routine": ("agt.routine", "exit 0 if an issue's work is routine; else print why"),
     "run-checks": ("agt.run_checks", "run the project's checks from .agentconfig"),
     "version-check": ("agt.version_check", "fail if agt doesn't match .agentconfig agt.version"),

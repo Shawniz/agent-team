@@ -2,6 +2,32 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Phase 6 plan: watcher, claim lock, launcher
+
+Owner's decisions:
+- Launched Claude sessions run in auto mode (`--permission-mode auto`), plus a fixed
+  pre-tool hook that refuses recursive deletes outside the session's own worktree. Launched
+  sessions get no personal GitHub credentials: GitHub is reached only through `agt as`.
+- An engineer's comment for the lead starts with `**To the lead**`; the watcher wakes the lead
+  only for such comments by the engineer bot.
+- `agt watch` runs in the foreground in a terminal tab; a launchd agent can come later.
+- The 1-hour token limit (phase 4) needs no refresh: skills run each GitHub command through
+  `agt as <role>`, which mints a token per command.
+
+## agt claim / release: the claim lock
+
+- A claim is the label `in-progress:<engineer>`; `claim` creates the label if missing,
+  refuses if another engineer holds the issue, and succeeds without change for the holder.
+- **The add's reply is not a lock.** On the sandbox (scratch issue #9, closed), two
+  concurrent claims both succeeded in 2 of 5 runs when the check read the labels the add
+  returned. Now `claim` waits 3 s, reads the labels again and, if several claims are there,
+  the one whose latest `labeled` event has the lowest id wins; the others remove their own.
+  Live: 10 of 10 concurrent pairs ended with exactly one claim.
+- VERIFY done (SPEC 7.2): an issue can't be assigned to an App's bot user. As the lead App,
+  adding assignee `agt-team-engineer[bot]` got 403, and the bot is not an assignable user of
+  the repo (404). Labels are the claim.
+- Engineer names are lowercase letters, digits and `-`, at most 40, so the label stays valid.
+
 ## review-pr: one review per SHA, rounds counted from verdict lines
 
 - The review is posted with `gh api .../pulls/<PR>/reviews` and an explicit `commit_id`, so
