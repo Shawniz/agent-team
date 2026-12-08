@@ -2,6 +2,8 @@
 
 - GETs are conditional: the ETag of each URL is remembered and sent as If-None-Match; a
   304 returns the remembered body (and does not count against the rate limit).
+- With `etag_file`, the ETag cache is loaded from that file and written back by
+  `save_etags()`, so a restarted watcher's first poll is conditional too.
 - Rate limits are respected: when the quota is exhausted the next request waits for the
   reset; rate-limited responses are retried after Retry-After, the reset time, or an
   exponential backoff (secondary limits), at most MAX_RETRIES times.
@@ -15,12 +17,14 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import tempfile
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from email.message import Message
+from pathlib import Path
 
 from agt.errors import AgtError
 
@@ -66,14 +70,28 @@ class GitHub:
         api_url: str = API_URL,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.time,
+        etag_file: Path | None = None,
     ) -> None:
         self._token = auth_token
         self._api_url = api_url.rstrip("/")
         self._sleep = sleep
         self._clock = clock
+        self._etag_file = etag_file
         self._etags: dict[str, tuple[str, object]] = {}  # url -> (etag, body)
+        if etag_file is not None and etag_file.exists():
+            self._etags = _load_etags(etag_file)
         self._remaining: int | None = None
         self._reset: float = 0.0
+
+    def save_etags(self) -> None:
+        """Write the ETag cache to `etag_file` (atomically)."""
+        assert self._etag_file is not None, "client has no etag_file"
+        self._etag_file.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            "w", dir=self._etag_file.parent, suffix=".tmp", delete=False
+        ) as f:
+            json.dump(self._etags, f)
+        Path(f.name).replace(self._etag_file)
 
     # ------------------------------------------------------------------ verbs
 
@@ -172,6 +190,16 @@ class GitHub:
         if status == 429 or "rate limit" in message.lower():
             return SECONDARY_BACKOFF * 2**attempt
         return None
+
+
+def _load_etags(file: Path) -> dict[str, tuple[str, object]]:
+    try:
+        data = json.loads(file.read_text())
+        if not isinstance(data, dict):
+            raise ValueError("not a JSON object")
+        return {url: (etag, body) for url, (etag, body) in data.items()}
+    except (ValueError, TypeError) as e:
+        raise AgtError(f"unreadable ETag cache {file}: {e}; delete it") from e
 
 
 def _next_link(link: str) -> str | None:
