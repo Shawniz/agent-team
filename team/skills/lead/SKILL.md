@@ -5,7 +5,7 @@ description: "Run the team's loop as tech lead: triage new issues, delegate read
 
 # Lead the team
 
-Pipeline: **draft-issue** (the lead writes the issue) → `issue-lint` (the workflow labels it `ready` when it passes) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is moving work through that pipeline and making the decisions in it.
+Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`, and the issue-lint workflow labels it `ready`) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is moving work through that pipeline and making the decisions in it.
 
 Decision rights and the escalation tests are in the lead role (`team/roles/lead.md` in agent-team). Each decision you make is recorded as the handbook says (*Leave a record*).
 

@@ -8,12 +8,12 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   - Lint suppressions: the handbook forbade them, while work-issue and the lead skill let
     the lead allow one. Owner's decision: no exceptions. A check that seems wrong is passed
     anyway and its change proposed under Follow-ups; changing a check is escalation test 4.
-    Existing tests change only where the issue's criteria change the behaviour they check.
+    Existing tests are never weakened or edited to make them pass.
   - "Decisions are one-line comments" was in the handbook and the lead role; the role now
     points to the handbook.
   - "Never merges" / "never files issues" were restated in skills; only the roles say it.
-  - One pipeline line across the four skills, with `issue-lint` as the gate between drafting
-    and building; draft-issue no longer sends READY issues to
+  - One pipeline line across the four skills; `issue-lint` sits inside the draft-issue stage
+    (draft-issue runs it; it labels the issue `ready`), not as a stage of its own; draft-issue no longer sends READY issues to
     `/work-issue` (the lead delegates) and work-issue resumes through `agt launch`.
 - No test over `team/` prose (owner's decision): grepping wording is brittle and proves
   nothing about consistency; the sweep is a review, recorded here.

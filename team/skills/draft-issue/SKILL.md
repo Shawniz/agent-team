@@ -5,7 +5,7 @@ description: "Write or improve a GitHub issue to the team's ready standard: evid
 
 # Draft an issue
 
-Pipeline: **draft-issue** (the lead writes the issue) → `issue-lint` (the workflow labels it `ready` when it passes) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the issue. It never designs or builds.
+Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`, and the issue-lint workflow labels it `ready`) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the issue. It never designs or builds.
 
 It is the lead's skill: what the lead may decide, and what goes to the owner, is in the lead role (`team/roles/lead.md` in agent-team). Every GitHub write runs as the lead's bot, `agt as lead -- <command>`.
 

@@ -5,7 +5,7 @@ description: "Review one revision of a pull request independently, against its i
 
 # Review a pull request
 
-Pipeline: **draft-issue** (the lead writes the issue) → `issue-lint` (the workflow labels it `ready` when it passes) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the verdict on one revision; it reports findings and changes no code.
+Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`, and the issue-lint workflow labels it `ready`) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the verdict on one revision; it reports findings and changes no code.
 
 Decision rights, independence and the round limit are in the reviewer role (`team/roles/reviewer.md` in agent-team). Problems with the issue itself, and disputes about your findings, go to the lead (`team/roles/lead.md`).
 
@@ -35,7 +35,7 @@ Check, and note each problem as a finding:
 - **Criteria:** each criterion is met by the change and covered by a test that checks behaviour (not mocks of the implementation). The PR's Acceptance criteria section maps them; check the mapping is true.
 - **Evidence:** `gh pr checks <PR> --required` are green for SHA. Tests fail without the change for the right reason (read them; would they pass on the old code?).
 - **Correctness:** bugs, unhandled failure cases from the issue, errors swallowed by broad catches or silent fallbacks.
-- **Safeguards:** no new lint suppressions, no weakened, skipped or deleted tests, no edits to linter or checker config. Existing tests changed only as the handbook allows (principle 3).
+- **Safeguards:** no new lint suppressions, no weakened, skipped or deleted tests, no edits to linter or checker config.
 - **Scope and size:** nothing built beyond the criteria; `pr-size` passes (it is a required check).
 - **Design against your approach:** where the diff differs from yours, is it worse, or just different? Only worse is a finding.
 

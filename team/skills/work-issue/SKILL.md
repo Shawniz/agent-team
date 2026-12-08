@@ -5,7 +5,7 @@ description: "Build a claimed, ready GitHub issue end to end: design, test plan,
 
 # Work an issue
 
-Pipeline: **draft-issue** (the lead writes the issue) → `issue-lint` (the workflow labels it `ready` when it passes) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is building; the issue is the lead's.
+Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`, and the issue-lint workflow labels it `ready`) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is building; the issue is the lead's.
 
 Decision rights are in the engineer role (`team/roles/engineer.md` in agent-team). Whatever is above them goes to the lead (`team/roles/lead.md`), never straight to the owner: the lead decides or escalates.
 
@@ -80,7 +80,7 @@ Otherwise:
    - Fix failures yourself; never report red as done.
 4. Run `pr-size` after each meaningful chunk. If it fails, or is clearly going to, stop and send it to the lead: the issue needs splitting. Do not push on past the budget.
 5. Rules while building:
-   - Do not weaken or edit existing tests to make them pass. Change one only as the handbook allows (principle 3); a test that looks wrong otherwise goes under **Follow-ups**.
+   - Do not weaken or edit existing tests to make them pass. A test that looks wrong goes under **Follow-ups**.
    - Do not swallow errors: no broad try/except, silent fallbacks or default-on-failure returns unless the design calls for them.
    - No speculative abstractions (interfaces with one implementation, config for needs that don't exist).
    - Stay in scope: build exactly the acceptance criteria. When you find an unrelated problem, don't fix it and don't file it: note it for the PR's **Follow-ups** with its evidence (`file:line`, error text). Pre-existing lint failures in files you didn't touch are out of scope too.
@@ -98,7 +98,7 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 - [ ] No new boolean flags or special-case branches that a better abstraction would remove.
 - [ ] No duplicate of an existing helper or library function.
 - [ ] Error handling surfaces failures instead of hiding them.
-- [ ] Tests check behaviour, not mocks of the implementation. Existing tests changed only as the handbook allows.
+- [ ] Tests check behaviour, not mocks of the implementation. Existing tests weren't weakened or edited to make them pass.
 - [ ] Names are specific (no new `utils`, `helpers`, `manager`, `process_data`).
 - [ ] Each new module or class can be described in one sentence without "and".
 - [ ] Consistent with existing patterns in the codebase.
