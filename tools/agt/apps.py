@@ -30,7 +30,7 @@ SETUP = "see docs/setup.md, phase 4"
 _GRANTED = {
     "lead": {"contents": "read", "pull_requests": "read", "issues": "write", "checks": "read"},
     "engineer": {"contents": "write", "pull_requests": "write", "issues": "read", "checks": "read"},
-    "reviewer": {"contents": "read", "pull_requests": "write", "issues": "read", "checks": "read"},
+    "reviewer": {"contents": "write", "pull_requests": "write", "issues": "read", "checks": "read"},
 }
 PERMISSIONS = {role: {**p, "metadata": "read"} for role, p in _GRANTED.items()}
 _ITEM_NOT_FOUND = 44  # `security` exit code for a missing keychain item

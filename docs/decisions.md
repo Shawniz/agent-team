@@ -69,6 +69,21 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 
 ## GitHub App identity (phase 4)
 
+- **VERIFY on the sandbox (scratch PR Shawniz/agent-team-sandbox#8):**
+  - A PR opened via `agt as engineer` has author `app/agt-team-engineer`; its commit's author
+    and committer are `agt-team-engineer[bot]`.
+  - **An App can't merge.** `agt as engineer` merging through the API got 405; the rule suite
+    of that attempt shows "agt: only the owner merges" (`update`) failing on its own, besides
+    the review and status-check rules. This closes the phase 2 VERIFY.
+  - **The reviewer App's approval did not count with Contents: read.** The review was
+    recorded as APPROVED, but `reviewDecision` stayed `REVIEW_REQUIRED`
+    (`authorCanPushToRepository: false`); the rule suite said "At least 1 approving review is
+    required by reviewers with write access."
+- **The reviewer App gets Contents: write** (owner's decision, option A of three: a check
+  run only the reviewer can post, or the owner approving, were the others). SPEC 10,
+  `docs/setup.md` (step 5) and `apps.PERMISSIONS` changed. So that it can't push a change and
+  approve it itself, the review ruleset will require the last push to be approved by someone
+  else (`require_last_push_approval`, next PR).
 - **Keys in the keychain are stored base64-encoded on one line.** VERIFY in a throwaway
   keychain (scratch file, not the login keychain): a multi-line PEM stored with
   `security add-generic-password -w` comes back from `find-generic-password -w` hex-encoded;

@@ -150,3 +150,9 @@ def test_identity_mints_a_token_for_the_one_repo(api, keychain, key, config_file
 def test_identity_refuses_an_unknown_role(config_file):
     with pytest.raises(AgtError, match="unknown role 'boss'.*lead, engineer, reviewer"):
         apps.identity("boss", "o/r", config=config_file)
+
+
+def test_reviewer_can_push_so_its_approval_counts():
+    """GitHub counts approvals only from accounts with write access (SPEC 10)."""
+    assert apps.PERMISSIONS["reviewer"]["contents"] == "write"
+    assert apps.PERMISSIONS["lead"]["contents"] == "read"

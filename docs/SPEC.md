@@ -220,7 +220,7 @@ When the reviewer approves the current SHA and required checks pass, the lead ru
   - `issue-lint.yml`: on issue opened/edited, run `issue-lint`; set or remove `ready`.
   - `pr-checks.yml`: `run-checks`, `pr-size`, PR links an issue, protected-path flag.
   - **VERIFY** a private repo's reusable workflows can be used by other private repos of the same personal account (requires the access setting on this repo).
-- **Ruleset on the default branch:** required checks; required approving review (from the reviewer App, once 10 confirms it counts); dismiss stale approvals on push; no bypass for any App; only the owner can merge.
+- **Ruleset on the default branch:** required checks; required approving review (from the reviewer App; see 10); dismiss stale approvals on push; no bypass for any App; only the owner can merge.
 
 Merge authority lives in roles + ruleset only, so moving it to the lead or auto-merge later is a config change, not a workflow change.
 
@@ -230,11 +230,11 @@ Merge authority lives in roles + ruleset only, so moving it to the lead or auto-
 |---|---|---|---|---|
 | lead | read | read | write | read |
 | engineer | write | write | read | read |
-| reviewer | read | write (reviews only) | read | read |
+| reviewer | write | write (reviews only) | read | read |
 
 - Installed only on the project repo (and this repo if dogfooding).
 - `~/.config/agt/apps.toml`: per role, App ID + installation ID + keychain item name. Never the key.
-- **VERIFY** in a throwaway repo: an APPROVE review by the reviewer App counts towards "required approvals" on a PR opened by the engineer App.
+- The reviewer needs Contents: write because GitHub counts approvals only from accounts with write access (verified in phase 4; `docs/decisions.md`). Its role keeps it to reviewing; the ruleset requires the last push to be approved by someone other than its pusher, so it can't approve its own changes.
 
 ## 11. Owner's manual steps (Claude can't do these; write them up in `docs/setup.md`)
 

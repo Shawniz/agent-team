@@ -30,9 +30,10 @@ For each role, at <https://github.com/settings/apps/new>:
       |---|---|---|---|---|
       | lead | Read | Read | Read and write | Read |
       | engineer | Read and write | Read and write | Read | Read |
-      | reviewer | Read | Read and write | Read | Read |
+      | reviewer | Read and write | Read and write | Read | Read |
 
-      GitHub can't limit the reviewer to reviews only; its role keeps it to reviewing.
+      The reviewer needs Contents write: GitHub counts approvals only from accounts that can
+      push. Its role keeps it to reviewing.
 - [ ] **Where can this GitHub App be installed?** *Only on this account*.
 - [ ] Create it, note the **App ID** (top of its *General* page), then *Generate a private
       key*. A `.pem` file downloads.
@@ -84,6 +85,16 @@ keychain_item = "agt-reviewer"
 - [ ] Then tell Claude. It runs `agt doctor Shawniz/agent-team-sandbox` (which checks the Apps
       once phase 4 is built) and the live checks: a PR opened as the engineer bot, approved by
       the reviewer bot.
+
+### 5. Give the reviewer App write access (after the phase 4 check)
+
+The reviewer's approval did not count with Contents read (`docs/decisions.md`).
+
+- [ ] On the reviewer App's page: *Permissions & events* → *Repository permissions* →
+      *Contents: Read and write* → *Save changes*.
+- [ ] Accept the new permission: GitHub → Settings → Applications → the reviewer App →
+      *Configure* → *Review request* / *Accept new permissions*.
+- [ ] Tell Claude: `agt doctor Shawniz/agent-team-sandbox` then reports `app reviewer: ok`.
 ## Phase 3
 
 - [ ] Protect release tags on `agent-team`: Settings → Rules → Rulesets → New tag ruleset,
