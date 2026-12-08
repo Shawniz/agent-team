@@ -11,6 +11,8 @@ install under their old names, so skills and hooks keep working.
 | `wt-check --commit` | Branch guard only, used by the pre-commit hook. Commits in the main checkout pass. |
 | `run-checks` / `--fast` / `--fix` | Run the project's `check.command` / `check.fast` / `check.fix` from `.agentconfig`. |
 | `issue-lint <N>` / `--file draft.md` | Check an issue against the quality bar. Exit 0 = ready. `--stage draft` applies the lighter bar for `needs-info` issues. `<N> --apply` also sets or removes the issue's `ready` label and keeps one comment listing the failures. |
+| `agt claim <N> <engineer>` | Claim an issue with the label `in-progress:<engineer>`. Exit 1 if another engineer holds it (also when two claim at once: the first labelled wins). |
+| `agt release <N>` | Remove the issue's `in-progress:*` claim. |
 | `agt pr-issue <pr>` | Fail unless the PR description closes an issue (`Closes #N`) that exists. |
 | `pr-size [--base <ref>]` | Fail if the branch diff vs base is over `pr.maxLines` (default 500), skipping lockfiles, generated and binary files. |
 | `wt-done` / `--check` | Remove the worktree only if nothing would be lost: clean, pushed, PR open or merged, no real ignored files. Keeps the branch, never forces. |
