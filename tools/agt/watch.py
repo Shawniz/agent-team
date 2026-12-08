@@ -14,7 +14,8 @@ The first run looks at open issues only; after that each poll asks GitHub only f
 and comments updated since the last one (a cursor saved in the state folder, with the ETag
 cache). So a restart, or a laptop waking from sleep, catches up from where it stopped; the
 overlap at the cursor is absorbed by the queue's dedupe. A failed poll is reported and
-retried at the next interval. Handled events older than KEEP_DONE are pruned hourly.
+retried at the next interval. Handled events older than `watch.keepDays` (default 7) are
+pruned hourly.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from agt.errors import AgtError
 TO_LEAD = "**To the lead**"
 CURSOR = "watch.json"
 ETAGS = "etags.json"
-KEEP_DONE = 7 * 24 * 3600
+DAY = 24 * 3600
 PRUNE_EVERY = 3600
 RENEW_BEFORE = timedelta(minutes=10)
 
@@ -154,6 +155,7 @@ def loop(
     watcher: Watcher,
     *,
     interval: float,
+    keep: float,
     renew: Callable[[], None],
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
@@ -167,9 +169,25 @@ def loop(
         except github.GitHubError as e:
             print(f"poll failed: {e}; retrying in {interval:g}s", flush=True)
         if clock() - pruned >= PRUNE_EVERY:
-            watcher.queue.prune(KEEP_DONE)
+            watcher.queue.prune(keep)
             pruned = clock()
         sleep(interval)
+
+
+def _positive(key: str, default: str) -> float:
+    value = config.cfg(key, default)
+    try:
+        number = float(value)
+    except ValueError:
+        number = 0.0
+    if not number > 0:
+        raise AgtError(f".agentconfig {key} must be a positive number, not {value!r}")
+    return number
+
+
+def settings() -> tuple[float, float]:
+    """(poll interval, how long handled events are kept), in seconds, from .agentconfig."""
+    return _positive("watch.interval", "60"), _positive("watch.keepDays", "7") * DAY
 
 
 def main(argv: list[str], prog: str = "agt watch") -> int:
@@ -178,7 +196,7 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
     parser.add_argument("--once", action="store_true", help="poll once and exit")
     args = parser.parse_args(argv)
     repo = args.repo or gitutil.github_repo()
-    interval = float(config.cfg("watch.interval", "60"))
+    interval, keep = settings()
     lead = apps.identity("lead", repo)
     gh = github.GitHub(lead.token, etag_file=state.repo_dir(repo) / ETAGS)
     expires = [datetime.fromisoformat(lead.expires_at)]
@@ -190,12 +208,16 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
             expires[0] = datetime.fromisoformat(fresh.expires_at)
 
     watcher = Watcher(gh, repo, engineer=apps.bot_login("engineer"), owner=repo.split("/")[0])
-    print(f"agt watch: {repo} as {lead.login}, every {interval:g}s (Ctrl-C to stop)", flush=True)
+    print(
+        f"agt watch: {repo} as {lead.login}, every {interval:g}s, keeping handled events "
+        f"{keep / DAY:g} days (Ctrl-C to stop)",
+        flush=True,
+    )
     if args.once:
         watcher.poll()
         return 0
     try:
-        loop(watcher, interval=interval, renew=renew)
+        loop(watcher, interval=interval, keep=keep, renew=renew)
     except KeyboardInterrupt:
         print("agt watch: stopped", flush=True)
     return 0

@@ -37,6 +37,11 @@
 	# vagueWord = synergy           # add a word to the banned list (repeatable)
 	# allowWord = simple            # remove a word from the banned list (repeatable)
 
+[watch]
+	# agt watch settings. Defaults shown.
+	# interval = 60                # seconds between polls of GitHub
+	# keepDays = 7                 # handled events are deleted after this many days
+
 [cleanup]
 	# Ignored paths wt-done may delete with the worktree.
 	# Adding any replaces the default list (.venv/, __pycache__/, node_modules/, ...).
