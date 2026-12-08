@@ -1,48 +1,48 @@
 ---
 name: work-issue
-description: "Work a GitHub issue end to end: understand it, propose design options and a test plan, wait for approval, then build test-first, self-review and open a PR."
+description: "Build a claimed, ready GitHub issue end to end: design, test plan, test-first build, self-review, and a PR ready for review. Also addresses reviewer findings on that PR. Use when an engineer is asked to work, build or fix issue #N."
 ---
-
-<!-- STARTING POINT ONLY. This is the last agreed draft before the team roles were
-defined. docs/SPEC.md section 6.2 lists the revisions it still needs. -->
 
 # Work an issue
 
-Pipeline: **draft-issue** (write the issue) → `issue-lint` (deterministic check) → **work-issue** (build it). This skill's one job is building. It doesn't write, rewrite or file issues.
+Pipeline: **draft-issue** (the lead writes the issue) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it). This skill's one job is building. It never writes, rewrites or files issues.
+
+Decision rights are in the engineer role (`team/roles/engineer.md` in agent-team). Whatever is above them goes to the lead (`team/roles/lead.md`), never straight to the owner: the lead decides or escalates.
 
 Usage:
-- `/work-issue <N>`: plan, wait for approval in the terminal, build, open a PR.
-- `/work-issue <N> async`: plan, post it on the issue, end the session.
-- `/work-issue <N> resume`: continue after an async plan was approved on the issue.
-- `/work-issue <N> pr-feedback`: address review comments on this issue's open PR.
+- `/work-issue <N>`: check, design, build, open a PR ready for review.
+- `/work-issue <N> resume`: continue after the lead answered a plan or question on the issue, or after a session died mid-work.
+- `/work-issue <N> pr-feedback`: address the reviewer's findings on this issue's open PR.
 
-Mechanical steps are done by the `agent-tools` scripts (`wt-check`, `issue-lint`, `run-checks`, `pr-size`, `wt-done`). Run them and act on their exit code; do not reimplement or work around them. If `wt-check` is not found, stop and tell the human to install agent-tools (see its README).
+Mechanical steps are `agt` commands (`wt-check`, `agt routine`, `run-checks`, `pr-size`, `wt-done`). Run them and act on their exit code; do not reimplement or work around them. If `wt-check` is not found, stop and report that `agt` is not installed (`docs/setup.md` in agent-team).
 
-There is exactly ONE approval gate (end of phase 3). Outside it, do not ask for permission to continue; only stop for genuine blockers or when a script refuses.
+**Identity:** run every GitHub action (`gh ...`, `git push`) as `agt as engineer -- <command>`. **ENGINEER** is your name in the claim label `in-progress:<ENGINEER>`: the one `agt launch` started you with, or `engineer` in a session started by hand.
 
-**Size limit:** every PR stays under the line budget in `.agentconfig` (`pr.maxLines`, default 500). Keep everything you write for humans short too: the plan fits on one screen, and so does the PR description.
+**Asking the lead:** when this skill says *send it to the lead*, post one comment on the issue (or the PR, once open) addressed to the lead, with the evidence, the options and your recommendation. Then end the session, leaving the worktree in place; the lead's answer resumes it with `/work-issue <N> resume`.
+
+**Size limit:** every PR stays under the line budget in `.agentconfig` (`pr.maxLines`, default 500). Keep everything you write short too: the PR description fits on one screen.
 
 **Checks are the project's, not yours.** Tests, lint, formatting and type checks run only through `run-checks`, which uses the commands in `.agentconfig`. Never call linters, formatters or test runners directly, and never invent commands.
 
 ## Phase 0 - Workspace
 
-The session must have been started inside its own worktree (with `wt` or `wt-resume`). Do not create a worktree mid-session and try to move into it: edits and commits tend to keep landing in the original folder.
+The session must have been started inside its own worktree (by `agt launch`, `wt` or `wt-resume`). Do not create a worktree mid-session and try to move into it: edits and commits tend to keep landing in the original folder.
 
 1. Run `wt-check` and show its output. If it fails, stop and pass on its message. Do not try to fix the workspace yourself.
 2. Record **MY_BRANCH** from its output. Every file you edit must be under the current `pwd`; never edit by absolute path into another folder.
-3. Confirm checks are configured: `git config -f .agentconfig --get check.command`. If it prints nothing, stop and ask the human to add `.agentconfig` (see agent-tools' `example.agentconfig`). Do not guess the commands.
-4. Never run `git checkout`, `git switch` or `git worktree add`. If you think you need another branch, stop and ask.
-5. Read `CLAUDE.md` and any docs it points to for conventions.
+3. Confirm checks are configured: `git config -f .agentconfig --get check.command`. If it prints nothing, stop and report it: the project's setup is incomplete (`agt doctor`). Do not guess the commands.
+4. Never run `git checkout`, `git switch` or `git worktree add`. If you think you need another branch, send it to the lead.
+5. Read `CLAUDE.md` / `AGENTS.md` and any docs they point to for conventions.
 
-Then go to phase 1, or jump ahead for `resume` and `pr-feedback`:
+Then go to phase 1, or jump ahead:
 
-- **resume:** read the plan comment and replies (`gh issue view <N> --comments`), restate the agreed plan in one short block, run phase 1 step 1 again (the issue may have been edited), then go to phase 4.
-- **pr-feedback:** read the PR's review comments (`gh pr view MY_BRANCH --comments` and `gh api repos/{owner}/{repo}/pulls/<PR>/comments`). Make each requested change in scope, or reply explaining why not. Then do phases 4.3-6, push, and reply to each comment saying what changed. Skip phase 7 unless a comment taught a reusable lesson.
+- **resume:** read the issue's comments (`gh issue view <N> --comments`) and, if a PR is open, its comments too. Restate where things stand in one short block (the lead's answer, what's done, what's left), run phase 1 again (the issue may have changed), then continue from the first unfinished phase.
+- **pr-feedback:** go to the pr-feedback section.
 
-## Phase 1 - Check the issue is ready
+## Phase 1 - Check the issue
 
-1. Run `issue-lint <N>`. If it fails, stop: tell the human to run `draft-issue` on #<N> first, and show the lint output. Do not fix or rewrite the issue yourself.
-2. Read the issue (`gh issue view <N> --comments`). Check each `file:line` under Evidence still shows what it claims at current `origin/HEAD`; code moves between filing and building. If the evidence has drifted enough to change a criterion or the size, stop and report what changed, and suggest running `draft-issue` on #<N> again.
+1. **Gate:** `gh issue view <N> --json labels` must show `ready` and your claim, `in-progress:<ENGINEER>` (set by `agt claim`, which `agt launch` runs). Without `ready`, stop and report it to the lead: the issue isn't ready to build. Claimed by another engineer: stop. Not claimed at all (a session started by hand): run `agt claim <N> <ENGINEER>`; if it refuses, stop and pass on its message.
+2. Read the issue (`gh issue view <N> --comments`). Check each `file:line` under Evidence still shows what it claims at current `origin/HEAD`; code moves between filing and building. If the evidence has drifted enough to change a criterion or the size, send it to the lead with what changed; don't rewrite the issue yourself.
 3. Note the size estimate. Under 50 lines with an obvious fix means the small-issue lane in phase 2.
 4. Explore the code it touches. Find existing patterns, helpers and similar features to reuse.
 
@@ -50,41 +50,42 @@ The issue's acceptance criteria are the definition of done for the rest of this 
 
 ## Phase 2 - Design
 
-**Small-issue lane:** if the issue's size estimate is under 50 lines and the fix is obvious, give one design and one sentence on why no alternative is worth considering. Skip the rest of this phase.
+**Small-issue lane:** if the issue's size estimate is under 50 lines and the fix is obvious, choose the one design and note in one sentence why no alternative is worth considering. Skip the rest of this phase.
 
 Otherwise:
 
-1. Propose 2-3 genuinely different designs (not cosmetic variants). Keep each to 4 lines at most: description, files touched, estimated diff size, trade-offs. An option estimated over the budget is not viable.
-2. For each, say briefly how it fares on:
+1. Consider 2-3 genuinely different designs (not cosmetic variants): description, files touched, estimated diff size, trade-offs. An option estimated over the budget is not viable.
+2. Weigh each on:
    - **Next-change test:** for a plausible future requirement, how many files change, and is it obvious where?
    - **Change vs bolt-on:** does it work with the existing design, or add a flag, special case or near-duplicate?
    - **Consistency:** does it match how the codebase already does this?
    - **Right layer:** does logic live where it belongs?
-3. Recommend one and say why a senior engineer would pick it. If the honest answer is "change the existing abstraction first", say so: that refactor is its own issue, so stop and suggest filing it with `draft-issue`.
+3. Choose the one a senior engineer would pick, and note why. If the honest answer is "change the existing abstraction first", that refactor is its own issue: send it to the lead.
 
-## Phase 3 - Test plan, then STOP (the approval gate)
+## Phase 3 - Test plan and routine check
 
-1. List the tests you will write: core behaviour, edge cases, failure modes. Each states the behaviour checked, not the implementation, and names the acceptance criterion it covers. Every criterion must be covered by at least one test. For changes with nothing to test (docs, config), say so and say how you'll verify instead.
+1. List the tests you will write: core behaviour, edge cases, failure modes. Each states the behaviour checked, not the implementation, and names the acceptance criterion it covers. Every criterion must be covered by at least one test. For changes with nothing to test (docs, config), say how you'll verify instead.
 2. List existing tests affected and why.
-3. Present the design and test plan together, on one screen, linking the issue rather than restating it.
-4. **Stop and wait for approval.** In `async` mode, post the plan with `gh issue comment <N> --body-file ...`, end with "Resume with `wt-resume MY_BRANCH` then `/work-issue <N> resume`", and end the session. Leave the worktree in place.
-5. If the human changes the plan, restate the final agreed plan in one short block before continuing. If the change alters the acceptance criteria, stop: the issue needs updating with `draft-issue` first, so the issue and the PR agree.
+3. Run `agt routine <N> --paths <every file the plan touches>`.
+   - Exit 0 (routine): go straight to phase 4. No approval needed, and no plan is posted: the PR's Design section is the record.
+   - Otherwise: send the plan to the lead (design, test plan, and `agt routine`'s reasons, on one screen) and end the session. On resume, build the plan as the lead approved or changed it.
 
 ## Phase 4 - Build, test first
 
-1. Write the agreed tests first. Run them and confirm they fail for the right reason.
+1. Write the planned tests first. Run them and confirm they fail for the right reason.
 2. Implement the chosen design until they pass.
 3. Run `run-checks` until it is green:
    - On formatting or lint failures, run `run-checks --fix` first, review what it changed, then run `run-checks` again. Fix whatever remains by hand. If `--fix` says no fix command is configured, fix by hand.
-   - Never get to green by suppressing: no new ignore comments (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `#[allow(...)]` and the like), no edits to linter, formatter or type-checker config, no skipped or deleted tests. If a suppression is genuinely right, stop and flag it with the reason.
+   - Never get to green by suppressing: no new ignore comments (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `#[allow(...)]` and the like), no edits to linter, formatter or type-checker config, no skipped or deleted tests. If a suppression is genuinely right, send it to the lead with the reason.
    - Fix failures yourself; never report red as done.
-4. Run `pr-size` after each meaningful chunk. If it fails, or is clearly going to, stop: the issue needs splitting with `draft-issue`. Do not push on past the budget.
+4. Run `pr-size` after each meaningful chunk. If it fails, or is clearly going to, stop and send it to the lead: the issue needs splitting. Do not push on past the budget.
 5. Rules while building:
-   - Do not weaken or edit existing tests to make them pass. If one genuinely must change, stop and flag it with the reason.
-   - Do not swallow errors: no broad try/except, silent fallbacks or default-on-failure returns unless the plan called for them.
+   - Do not weaken or edit existing tests to make them pass. If one genuinely must change, say why in the PR's Self-review notes.
+   - Do not swallow errors: no broad try/except, silent fallbacks or default-on-failure returns unless the design calls for them.
    - No speculative abstractions (interfaces with one implementation, config for needs that don't exist).
    - Stay in scope: build exactly the acceptance criteria. When you find an unrelated problem, don't fix it and don't file it: note it for the PR's **Follow-ups** with its evidence (`file:line`, error text). Pre-existing lint failures in files you didn't touch are out of scope too.
-   - If you discover the criteria are wrong or incomplete, stop and say so; don't silently build something different from the issue.
+   - If the planned change grows to touch files `agt routine` didn't see, run it again with the new paths.
+   - If you discover the criteria are wrong or incomplete, send it to the lead; don't silently build something different from the issue.
 6. The pre-commit hook guards the branch and runs the fast checks (`run-checks --fast`). If a commit is refused, read the hook's output: for lint or format failures, run `run-checks --fix` and commit again; for a branch-guard failure, stop and report it. Never use `--no-verify`.
 
 ## Phase 5 - Self-review
@@ -93,37 +94,46 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 
 - [ ] Every acceptance criterion is met and covered by a passing test.
 - [ ] `run-checks` and `pr-size` pass, and the diff is proportionate to the problem.
-- [ ] No new lint suppressions and no changes to linter, formatter or type-checker config (or each is flagged with a reason).
+- [ ] No new lint suppressions and no changes to linter, formatter or type-checker config (or each was approved by the lead).
 - [ ] No new boolean flags or special-case branches that a better abstraction would remove.
 - [ ] No duplicate of an existing helper or library function.
 - [ ] Error handling surfaces failures instead of hiding them.
-- [ ] Tests check behaviour, not mocks of the implementation. Existing tests are untouched, or changes are flagged.
+- [ ] Tests check behaviour, not mocks of the implementation. Existing tests are untouched, or changes are explained.
 - [ ] Names are specific (no new `utils`, `helpers`, `manager`, `process_data`).
 - [ ] Each new module or class can be described in one sentence without "and".
 - [ ] Consistent with existing patterns in the codebase.
 
 ## Phase 6 - Deliver
 
-1. `run-checks` and `pr-size` must both pass. Push with `git push -u origin MY_BRANCH` (always name the branch explicitly).
-2. Open a PR with `gh pr create`, linking the issue (`Closes #<N>`). Keep the body to one screen, with these sections:
+1. `run-checks` and `pr-size` must both pass. Push with `agt as engineer -- git push -u origin MY_BRANCH` (always name the branch explicitly).
+2. Open the PR with `agt as engineer -- gh pr create`, linking the issue (`Closes #<N>`). Keep the body to one screen, with these sections:
    - **Summary:** what changed and why, 2-3 sentences.
    - **Acceptance criteria:** each criterion from the issue, ticked, with the test that covers it.
-   - **Design:** the option chosen and the main alternative rejected, 2-3 lines.
-   - **Self-review notes:** anything from phase 5 left as-is, and why, including any flagged suppression.
-   - **Follow-ups:** out-of-scope problems found, one per line: what's wrong and its evidence (`file:line`, error text). Written so `draft-issue` can file them later without redoing the investigation.
-   - **Human interventions:** each time the human stepped in after the approval gate, one line each, tagged `rubber-stamp`, `docs-gap`, `misunderstood-issue`, `real-problem` or `taste`.
-3. Wait for CI: `gh pr checks MY_BRANCH --watch`. If it fails, reproduce it locally with `run-checks` where possible, fix it, push, and wait again. If CI fails on something `run-checks` passes, say so in the PR: the local and CI checks have drifted.
-4. Do not merge. Leave that to the human.
+   - **Design:** the option chosen and the main alternative rejected, 2-3 lines; if the lead approved the plan, link that comment.
+   - **Self-review notes:** anything from phase 5 left as-is, and why.
+   - **Follow-ups:** out-of-scope problems found, one per line: what's wrong and its evidence (`file:line`, error text). Written so the lead can file them with `draft-issue` without redoing the investigation.
+   - **Interventions:** each time the lead or owner stepped in, one line each, tagged `rubber-stamp`, `docs-gap`, `misunderstood-issue`, `real-problem` or `taste`.
+   - **Proposed lessons:** from phase 7, if any.
+3. Wait for CI without tight polling: `agt as engineer -- gh pr checks MY_BRANCH --required --watch --interval 300`. If a check fails, reproduce it locally with `run-checks` where possible, fix it, push, and wait again. If CI fails on something `run-checks` passes, say so in the PR: the local and CI checks have drifted.
+4. Delivery ends here: the PR is ready for review with required checks green. The reviewer picks it up; never merge.
+
+## pr-feedback mode
+
+1. Read the reviews on the PR: `gh pr view MY_BRANCH --json reviews,comments` and `gh api repos/{owner}/{repo}/pulls/<PR>/comments`. Work from the latest review, on the latest SHA.
+2. **Blocking** findings: fix each in scope (phases 4-5 apply). If you think one is wrong, reply with your evidence and send the disagreement to the lead; don't leave it silently unfixed.
+3. **Suggestions:** fix the ones worth it in scope; reply to the rest with one line on why not.
+4. Push. The new SHA is the request for re-review. Reply to each finding saying what changed (or why not), with the commit.
+5. Wait for CI as in phase 6 step 3.
 
 ## Phase 7 - Lessons
 
-If the human corrected something that would apply to future issues (a convention, a command, a design preference), propose the exact line to add to `CLAUDE.md` so the next agent doesn't need the same correction. If the lesson is a check that could be automated (a lint rule, a formatter setting, an `issue-lint` vague word), propose that instead: a rule enforced by a script beats a line of prose. Don't edit `CLAUDE.md` or check config without a yes. If no one is there to answer, put the proposal in the PR body under **Proposed lessons** and carry on.
+If the lead, owner or reviewer corrected something that would apply to future issues (a convention, a command, a design preference), write the exact line that would prevent it under **Proposed lessons** in the PR body: for the project's `CLAUDE.md` / `AGENTS.md` if it's project-specific, for the team handbook if it's general. If the lesson is a check that could be automated (a lint rule, a formatter setting, an `issue-lint` vague word), propose that instead: a rule enforced by a script beats a line of prose. Don't edit those files or check config in this PR.
 
 ## Phase 8 - Remove the worktree (last action)
 
-The session's folder disappears, so nothing can run after this.
+Only once the PR is open and delivery is done. The session's folder disappears, so nothing can run after this.
 
 1. Remove any lines you added to `.git/info/exclude`. Leave symlinks; `wt-done` removes them safely.
 2. Run `wt-done`. It checks that nothing would be lost (clean tree, everything pushed, PR open or merged, no real ignored files), then removes the worktree and keeps the branch.
 3. If it refuses, stop and report its output. Never remove the worktree another way, and never use `--force`.
-4. End with one line: worktree removed, branch kept, follow-ups via `wt-resume MY_BRANCH` then `/work-issue <N> pr-feedback`.
+4. End with one line: worktree removed, branch kept, PR link. Review findings come back through `wt-resume MY_BRANCH` then `/work-issue <N> pr-feedback`.
