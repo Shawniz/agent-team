@@ -2,6 +2,30 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Phase 7 plan: escalate and handoff
+
+- PRs: (1) `agt escalate`; (2) the handoff summary, gathered and checked; (3) `agt handoff`
+  posts it and notifies; (4) live run on the sandbox (done when the owner receives a
+  complete handoff). Runs alongside the rest of phase 6; neither depends on the watcher.
+- The owner is notified by a macOS banner (owner's choice: they work at the laptop), on top
+  of the comment, which @mentions the repo owner. A failed banner is an error after posting,
+  not a silent skip.
+- `agt handoff` refuses a PR that isn't merge-ready (approval on an older SHA, a required
+  check not green): the rule is code, not prose in the lead skill.
+
+## agt escalate: comment, label, banner
+
+- The comment starts with `<!-- agt:escalation -->` (for the watcher), @mentions the repo
+  owner (a personal account, SPEC 2), and gives the decision, numbered options, the
+  recommendation and the escalation test met. Then `needs-owner` is added.
+- `--test {1-4}` is required, so every escalation names the test that justifies it; the lead
+  skill's call gains it. At least two options, none blank: one option is not a decision.
+- Comment first, then label: a failure in between leaves an explained comment, not an
+  unexplained label. Re-running posts a second comment (escalations aren't deduplicated).
+- The banner is `osascript display notification`, with the text passed as arguments so it
+  can't run as AppleScript. VERIFY on the sandbox run: the banner shows when agt runs from a
+  headless session (macOS may need notifications allowed for Script Editor).
+
 ## Per-repo state folder; pause; ETags kept across restarts
 
 - State lives in `$XDG_STATE_HOME/agt/<owner>/<name>/` (default `~/.local/state`), so SPEC
