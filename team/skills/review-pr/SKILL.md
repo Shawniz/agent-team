@@ -35,7 +35,7 @@ Check, and note each problem as a finding:
 - **Criteria:** each criterion is met by the change and covered by a test that checks behaviour (not mocks of the implementation). The PR's Acceptance criteria section maps them; check the mapping is true.
 - **Evidence:** `gh pr checks <PR> --required` are green for SHA. Tests fail without the change for the right reason (read them; would they pass on the old code?).
 - **Correctness:** bugs, unhandled failure cases from the issue, errors swallowed by broad catches or silent fallbacks.
-- **Safeguards:** no new lint suppressions, no weakened, skipped or deleted tests, no edits to linter or checker config without the lead's recorded approval.
+- **Safeguards:** no new lint suppressions, no weakened, skipped or deleted tests, no edits to linter or checker config. Existing tests changed only as the handbook allows (principle 3).
 - **Scope and size:** nothing built beyond the criteria; `pr-size` passes (it is a required check).
 - **Design against your approach:** where the diff differs from yours, is it worse, or just different? Only worse is a finding.
 

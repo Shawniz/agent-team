@@ -10,10 +10,10 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   must drop each from `PLANNED` as they build it); every `roles/<name>.md` named exists. It
   fails on the pre-phase-5 work-issue (4 failures) and passes now.
 - Fixed by hand, where a rule sat in two places or two places disagreed:
-  - Lint suppressions and test changes: the handbook forbade them outright, while work-issue
-    and the lead skill allowed them. The lead role now owns the one exception (a false
-    positive, reason beside it); turning a check off or weakening it stays escalation test 4.
-    work-issue sends test changes to the lead too, instead of only noting them in the PR.
+  - Lint suppressions: the handbook forbade them, while work-issue and the lead skill let
+    the lead allow one. Owner's decision: no exceptions. A check that seems wrong is passed
+    anyway and its change proposed under Follow-ups; changing a check is escalation test 4.
+    Existing tests change only where the issue's criteria change the behaviour they check.
   - "Decisions are one-line comments" was in the handbook and the lead role; the role now
     points to the handbook.
   - "Never merges" / "never files issues" were restated in skills; only the roles say it.

@@ -76,11 +76,11 @@ Otherwise:
 2. Implement the chosen design until they pass.
 3. Run `run-checks` until it is green:
    - On formatting or lint failures, run `run-checks --fix` first, review what it changed, then run `run-checks` again. Fix whatever remains by hand. If `--fix` says no fix command is configured, fix by hand.
-   - Never get to green by suppressing: no new ignore comments (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `#[allow(...)]` and the like), no edits to linter, formatter or type-checker config, no skipped or deleted tests. If a suppression is genuinely right (a false positive), send it to the lead with the reason.
+   - Never get to green by suppressing: no new ignore comments (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `#[allow(...)]` and the like), no edits to linter, formatter or type-checker config, no skipped or deleted tests. If a check seems wrong, write the code so it passes anyway and propose the check change under **Follow-ups**.
    - Fix failures yourself; never report red as done.
 4. Run `pr-size` after each meaningful chunk. If it fails, or is clearly going to, stop and send it to the lead: the issue needs splitting. Do not push on past the budget.
 5. Rules while building:
-   - Do not weaken or edit existing tests to make them pass. If one genuinely must change, send it to the lead with the reason.
+   - Do not weaken or edit existing tests to make them pass. Change one only as the handbook allows (principle 3); a test that looks wrong otherwise goes under **Follow-ups**.
    - Do not swallow errors: no broad try/except, silent fallbacks or default-on-failure returns unless the design calls for them.
    - No speculative abstractions (interfaces with one implementation, config for needs that don't exist).
    - Stay in scope: build exactly the acceptance criteria. When you find an unrelated problem, don't fix it and don't file it: note it for the PR's **Follow-ups** with its evidence (`file:line`, error text). Pre-existing lint failures in files you didn't touch are out of scope too.
@@ -94,11 +94,11 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 
 - [ ] Every acceptance criterion is met and covered by a passing test.
 - [ ] `run-checks` and `pr-size` pass, and the diff is proportionate to the problem.
-- [ ] No new lint suppressions and no changes to linter, formatter or type-checker config (or each was approved by the lead).
+- [ ] No new lint suppressions and no changes to linter, formatter or type-checker config.
 - [ ] No new boolean flags or special-case branches that a better abstraction would remove.
 - [ ] No duplicate of an existing helper or library function.
 - [ ] Error handling surfaces failures instead of hiding them.
-- [ ] Tests check behaviour, not mocks of the implementation. Existing tests are untouched, or each change was approved by the lead.
+- [ ] Tests check behaviour, not mocks of the implementation. Existing tests changed only as the handbook allows.
 - [ ] Names are specific (no new `utils`, `helpers`, `manager`, `process_data`).
 - [ ] Each new module or class can be described in one sentence without "and".
 - [ ] Consistent with existing patterns in the codebase.
