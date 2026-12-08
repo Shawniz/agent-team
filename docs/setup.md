@@ -29,11 +29,12 @@ For each role, at <https://github.com/settings/apps/new>:
       | App | Contents | Pull requests | Issues | Checks |
       |---|---|---|---|---|
       | lead | Read | Read | Read and write | Read |
-      | engineer | Read and write | Read and write | Read | Read |
+      | engineer | Read and write | Read and write | Read and write | Read |
       | reviewer | Read and write | Read and write | Read | Read |
 
       The reviewer needs Contents write: GitHub counts approvals only from accounts that can
-      push. Its role keeps it to reviewing.
+      push. Its role keeps it to reviewing. The engineer needs Issues write to comment on its
+      issue (questions for the lead); its role forbids filing or editing issues.
 - [ ] **Where can this GitHub App be installed?** *Only on this account*.
 - [ ] Create it, note the **App ID** (top of its *General* page), then *Generate a private
       key*. A `.pem` file downloads.
@@ -95,6 +96,17 @@ The reviewer's approval did not count with Contents read (`docs/decisions.md`).
 - [ ] Accept the new permission: GitHub → Settings → Applications → the reviewer App →
       *Configure* → *Review request* / *Accept new permissions*.
 - [ ] Tell Claude: `agt doctor Shawniz/agent-team-sandbox` then reports `app reviewer: ok`.
+
+### 6. Let the engineer App comment on issues (phase 6)
+
+With Issues read, the engineer bot can't post its questions for the lead on the issue
+(`docs/decisions.md`).
+
+- [ ] On the engineer App's page: *Permissions & events* → *Repository permissions* →
+      *Issues: Read and write* → *Save changes*.
+- [ ] Accept the new permission: GitHub → Settings → Applications → the engineer App →
+      *Configure* → *Review request* / *Accept new permissions*.
+- [ ] Tell Claude: `agt doctor Shawniz/agent-team-sandbox` then reports `app engineer: ok`.
 ## Phase 3
 
 - [ ] Protect release tags on `agent-team`: Settings → Rules → Rulesets → New tag ruleset,
