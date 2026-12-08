@@ -154,6 +154,18 @@ def as_app(app: App, client: Callable[[str], github.GitHub] = github.GitHub) -> 
     return client(jwt(app.app_id, private_key(app.keychain_item), now=time.time()))
 
 
+def bot_login(
+    role: str,
+    *,
+    config: Path | None = None,
+    client: Callable[[str], github.GitHub] = github.GitHub,
+) -> str:
+    """The login of `role`'s bot, `<slug>[bot]` (no installation token needed)."""
+    if role not in ROLES:
+        raise AgtError(f"unknown role {role!r}: one of {', '.join(ROLES)}")
+    return as_app(load(config)[role], client).get("/app")["slug"] + "[bot]"
+
+
 def identity(
     role: str,
     repo: str,

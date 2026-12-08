@@ -83,6 +83,10 @@ class GitHub:
         self._remaining: int | None = None
         self._reset: float = 0.0
 
+    def set_token(self, auth_token: str) -> None:
+        """Use a fresh token from now on (installation tokens expire after an hour)."""
+        self._token = auth_token
+
     def save_etags(self) -> None:
         """Write the ETag cache to `etag_file` (atomically)."""
         assert self._etag_file is not None, "client has no etag_file"

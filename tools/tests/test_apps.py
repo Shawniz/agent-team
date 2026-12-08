@@ -156,3 +156,14 @@ def test_reviewer_can_push_so_its_approval_counts():
     """GitHub counts approvals only from accounts with write access (SPEC 10)."""
     assert apps.PERMISSIONS["reviewer"]["contents"] == "write"
     assert apps.PERMISSIONS["lead"]["contents"] == "read"
+
+
+def test_bot_login_needs_no_installation_token(api, keychain, key, config_file):
+    keychain("agt-reviewer", base64.b64encode(pem(key)).decode())
+    api.on("GET /app", Reply(body={"slug": "x-agt-reviewer"}))
+
+    def client(token: str) -> github.GitHub:
+        return github.GitHub(token, api_url=api.url, sleep=lambda s: None)
+
+    assert apps.bot_login("reviewer", config=config_file, client=client) == "x-agt-reviewer[bot]"
+    assert [r["route"] for r in api.requests] == ["GET /app"]

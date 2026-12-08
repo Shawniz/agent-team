@@ -33,6 +33,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "routine": ("agt.routine", "exit 0 if an issue's work is routine; else print why"),
     "run-checks": ("agt.run_checks", "run the project's checks from .agentconfig"),
     "version-check": ("agt.version_check", "fail if agt doesn't match .agentconfig agt.version"),
+    "watch": ("agt.watch", "poll GitHub and queue what needs the lead (foreground)"),
     "wt-done": ("agt.wt_done", "remove this session's worktree once nothing would be lost"),
     "setup": ("agt.setup", "configure a project repo for the team (idempotent)"),
     "wt-check": ("agt.wt_check", "confirm this session is in its own clean worktree"),
