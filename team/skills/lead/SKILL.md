@@ -34,7 +34,7 @@ Run **draft-issue** in improve mode on it. It ends READY, NEEDS INFO, SPLIT or D
 
 An engineer's comment addressed to you on an issue or PR: a plan that isn't routine, evidence drift, an issue that needs splitting, a disputed review finding. Read the comment, the issue and, if open, the PR. Then:
 
-1. Apply the escalation tests. If one is met: `agt escalate <N> --decision "..." --options "..." --recommend "..."`, and carry on with other items. The engineer stays paused until the owner answers (section 7).
+1. Apply the escalation tests. If one is met: `agt escalate <N> --decision "..." --options "..." --options "..." --recommend "..." --test <1-4>` (the test met; one `--options` per option), and carry on with other items. The engineer stays paused until the owner answers (section 7).
 2. Otherwise decide:
    - **Plan:** approve it, or approve it with changes stated precisely.
    - **Drift or split:** run **draft-issue** on the issue (amend or split). After a split, the engineer builds the part its issue keeps; the others are new issues.
