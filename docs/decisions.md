@@ -71,6 +71,14 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   is `GET /app`'s slug + `[bot]`; its commit email `<id>+<login>@users.noreply.github.com`
   uses `GET /users/<login>`. Live on the sandbox: all three roles minted a token
   (`agt-team-lead[bot]`, `agt-team-engineer[bot]`, `agt-team-reviewer[bot]`).
+- **`agt as`** runs the command in its own place (`exec`) with `GH_TOKEN` and `GITHUB_TOKEN`
+  replaced by the token, author and committer set to the bot, and git credentials from a
+  helper added through `GIT_CONFIG_COUNT`. VERIFY (git 2.x, this laptop): an empty
+  `credential.https://github.com.helper` entry first clears earlier helpers, including the
+  system `osxkeychain` one, so git neither uses the owner's login nor stores the token. The
+  helper reads the token from the environment, so it never appears in a process's arguments.
+  Live: `agt as engineer` / `reviewer` on the sandbox saw only that repo; asking for a repo
+  the App isn't installed on fails (GitHub 422, exit 1).
 ## Release refs: immutable vX.Y.Z, moving vX.Y
 
 - Each release is an annotated `vX.Y.Z` tag (never moved) plus a `vX.Y` tag moved to the
