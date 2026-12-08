@@ -26,6 +26,13 @@ from agt.errors import AgtError
 
 ROLES = ("lead", "engineer", "reviewer")
 SETUP = "see docs/setup.md, phase 4"
+# Each App's repository permissions (SPEC 10); `metadata: read` comes with every App.
+_GRANTED = {
+    "lead": {"contents": "read", "pull_requests": "read", "issues": "write", "checks": "read"},
+    "engineer": {"contents": "write", "pull_requests": "write", "issues": "read", "checks": "read"},
+    "reviewer": {"contents": "read", "pull_requests": "write", "issues": "read", "checks": "read"},
+}
+PERMISSIONS = {role: {**p, "metadata": "read"} for role, p in _GRANTED.items()}
 _ITEM_NOT_FOUND = 44  # `security` exit code for a missing keychain item
 
 
@@ -137,6 +144,11 @@ def jwt(app_id: int, key_pem: bytes, now: float) -> str:
 # ---------------------------------------------------------------- the token
 
 
+def as_app(app: App, client: Callable[[str], github.GitHub] = github.GitHub) -> github.GitHub:
+    """A client authenticated as the App itself (its JWT), for the /app endpoints."""
+    return client(jwt(app.app_id, private_key(app.keychain_item), now=time.time()))
+
+
 def identity(
     role: str,
     repo: str,
@@ -148,9 +160,9 @@ def identity(
     if role not in ROLES:
         raise AgtError(f"unknown role {role!r}: one of {', '.join(ROLES)}")
     app = load(config)[role]
-    as_app = client(jwt(app.app_id, private_key(app.keychain_item), now=time.time()))
-    slug = as_app.get("/app")["slug"]
-    minted = as_app.post(
+    signed = as_app(app, client)
+    slug = signed.get("/app")["slug"]
+    minted = signed.post(
         f"/app/installations/{app.installation_id}/access_tokens",
         {"repositories": [repo.split("/", 1)[1]]},
     )

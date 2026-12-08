@@ -4,81 +4,15 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 
 import pytest
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding
 from fakeapi import Reply
+from fakeapps import CONFIG, pem
 
 from agt import apps, github
 from agt.errors import AgtError
-
-CONFIG = """
-[lead]
-app_id = 11
-installation_id = 21
-keychain_item = "agt-lead"
-
-[engineer]
-app_id = 12
-installation_id = 22
-keychain_item = "agt-engineer"
-
-[reviewer]
-app_id = 13
-installation_id = 23
-keychain_item = "agt-reviewer"
-"""
-
-
-@pytest.fixture(scope="module")
-def key() -> rsa.RSAPrivateKey:
-    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
-
-
-def pem(key: rsa.RSAPrivateKey) -> bytes:
-    return key.private_bytes(
-        serialization.Encoding.PEM,
-        serialization.PrivateFormat.TraditionalOpenSSL,
-        serialization.NoEncryption(),
-    )
-
-
-@pytest.fixture
-def config_file(tmp_path):
-    path = tmp_path / ".config" / "agt" / "apps.toml"
-    path.parent.mkdir(parents=True)
-    path.write_text(CONFIG)
-    return path
-
-
-@pytest.fixture
-def keychain(tmp_path, monkeypatch):
-    """A fake `security`: `install(item, value)` stores a value; missing items exit 44."""
-    bin_dir = tmp_path / "fake-security"
-    bin_dir.mkdir()
-    store = tmp_path / "keychain"
-    store.mkdir()
-    script = bin_dir / "security"
-    script.write_text(
-        "#!/bin/sh\n"
-        f'echo "$@" >> "{store}/calls"\n'
-        '[ "$1" = find-generic-password ] && [ "$2" = -s ] || exit 2\n'
-        f'f="{store}/$3"\n'
-        '[ -f "$f" ] || { echo "The specified item could not be found." >&2; exit 44; }\n'
-        '[ "$4" = -w ] && cat "$f"\n'
-        "exit 0\n"
-    )
-    script.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-
-    def install(item: str, value: str) -> None:
-        (store / item).write_text(value + "\n")
-
-    install.calls = lambda: (store / "calls").read_text().splitlines()
-    return install
-
 
 # ------------------------------------------------------------------ apps.toml
 

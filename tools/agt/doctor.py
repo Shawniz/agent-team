@@ -3,16 +3,20 @@
     agt doctor [owner/name]          (default: the origin remote's repo)
 
 Checks the tools agents need, then everything `agt setup` manages (labels, files, rulesets),
-then that the project's .agentconfig pins this agt. Exit 1 if anything needs attention.
-GitHub Apps and their keys join the checks with phase 4.
+then that the project's .agentconfig pins this agt, then that each role's GitHub App has its
+key in the keychain, is installed on the repo under the installation ID in apps.toml, and has
+exactly SPEC 10's permissions. Exit 1 if anything needs attention.
 """
 
 from __future__ import annotations
 
 import argparse
 import shutil
+from collections.abc import Callable
+from pathlib import Path
 
-from agt import github, gitutil, setup, version_check
+from agt import apps, github, gitutil, setup, version_check
+from agt.errors import AgtError
 
 TOOLS = ("git", "gh", "claude", "codex")
 
@@ -43,14 +47,68 @@ def pin_ok(gh: github.GitHub, repo: str) -> bool:
     return True
 
 
-def run(gh: github.GitHub, repo: str) -> int:
+def app_problem(app: apps.App, repo: str, client: Callable[[str], github.GitHub]) -> str | None:
+    """What is wrong with one role's App, as `missing (...)` / `differs (...)`; None if ok."""
+    if not apps.has_item(app.keychain_item):
+        return f"missing (keychain item {app.keychain_item})"
+    try:
+        installation = apps.as_app(app, client).get(f"/repos/{repo}/installation")
+    except github.GitHubError as e:
+        if e.status == 404:
+            return f"missing (not installed on {repo})"
+        if e.status == 401:
+            return f"differs (the key in {app.keychain_item} is not App {app.app_id}'s)"
+        raise
+    if installation["id"] != app.installation_id:
+        return (
+            f"differs (installation_id is {app.installation_id} in apps.toml, "
+            f"{installation['id']} on GitHub)"
+        )
+    have, want = installation["permissions"], apps.PERMISSIONS[app.role]
+    if have != want:
+        diffs = [
+            f"{p} {have.get(p, 'none')}, want {want.get(p, 'none')}"
+            for p in sorted(have.keys() | want.keys())
+            if have.get(p) != want.get(p)
+        ]
+        return f"differs (permissions: {'; '.join(diffs)})"
+    return None
+
+
+def apps_ok(
+    repo: str, config: Path | None, client: Callable[[str], github.GitHub] = github.GitHub
+) -> bool:
+    try:
+        loaded = apps.load(config)
+    except AgtError as e:  # a missing or malformed apps.toml is a finding, not a crash
+        print(f"apps: {e}")
+        return False
+    ok = True
+    for role, app in loaded.items():
+        problem = app_problem(app, repo, client)
+        print(f"app {role}: {problem or f'ok (installation {app.installation_id} on {repo})'}")
+        ok &= problem is None
+    return ok
+
+
+def run(
+    gh: github.GitHub,
+    repo: str,
+    *,
+    apps_config: Path | None = None,
+    app_client: Callable[[str], github.GitHub] = github.GitHub,
+) -> int:
     ok = setup.run(gh, repo, apply=False)
     ok &= tools_ok()
     ok &= pin_ok(gh, repo)
+    ok &= apps_ok(repo, apps_config, app_client)
     if ok:
         print("doctor: clean")
         return 0
-    print(f"doctor: problems found (agt setup {repo} fixes labels, files, rulesets)")
+    print(
+        f"doctor: problems found (agt setup {repo} fixes labels, files, rulesets; "
+        "Apps: docs/setup.md)"
+    )
     return 1
 
 
