@@ -77,6 +77,16 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   `ready` added, comment rewritten; edited to fail → `ready` removed, comment rewritten.
   `agt doctor` was clean afterwards.
 
+## Phase 4 done: the reviewer App's approval counts
+
+- After the owner gave the reviewer App Contents: write (setup step 5), `agt doctor` reports
+  all three Apps `ok`, and the APPROVE already on sandbox PR #8 counted
+  (`reviewDecision: APPROVED`, `authorCanPushToRepository: true`).
+- A second merge attempt by `agt as engineer` (rule suite 5658908039): `pull_request` passed;
+  `update` ("agt: only the owner merges") and the failing `pr-checks / pr-issue` check
+  refused it. PR #8 was closed unmerged and its branch deleted.
+- Phase 4 "done when" met: bot authorship and the reviewer approval VERIFY above.
+
 ## GitHub App identity (phase 4)
 
 - **VERIFY on the sandbox (scratch PR Shawniz/agent-team-sandbox#8):**
