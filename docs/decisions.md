@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## agt watch: issues and comments (phase 6, first half)
+
+- Polls as the lead's bot, renewing its token 10 min before it expires. A failed poll is
+  printed and retried at the next interval, so a laptop waking without network carries on.
+- **Catch-up:** the first run looks at open issues only (no replay of history) and starts
+  comments from now. Later polls ask for issues and comments updated since a cursor saved in
+  the state folder, taken from GitHub's own `updated_at` (no clock drift). The cursor is
+  inclusive, so the overlap repeats a change; the queue's dedupe absorbs it.
+- **Event keys name a change:** issue events are keyed by number and `updated_at`, comment
+  events by comment id. An issue unchanged since it was handled is not reported again.
+- `owner-answered`: a comment by the repo owner on an item labelled `needs-owner`, or the
+  label removed from an open item (the watcher keeps the set of `needs-owner` items).
+  Closing such an item is not an answer.
+- Handled events are pruned hourly once they are 7 days old (owner's decision). Pending
+  events are never pruned.
+- Live on the sandbox (scratch issue #10, closed): a `needs-triage` issue became one event; a
+  second poll added none.
+
 ## The engineer App gets Issues: write
 
 - VERIFY on the sandbox (scratch issue #10, closed): with Issues read, `agt as engineer -- gh

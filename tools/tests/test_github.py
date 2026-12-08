@@ -175,3 +175,14 @@ def test_unreadable_etag_file_is_an_error(tmp_path, content):
     cache.write_text(content)
     with pytest.raises(AgtError, match="etags.json"):
         github.GitHub("t", etag_file=cache)
+
+
+def test_set_token_is_used_from_the_next_request(api, gh):
+    api.on("GET /a", Reply(body={}), Reply(body={}))
+    gh.get("/a")
+    gh.set_token("fresh")
+    gh.get("/a")
+    assert [r["headers"]["authorization"] for r in api.requests] == [
+        "Bearer secret-token",
+        "Bearer fresh",
+    ]

@@ -61,6 +61,14 @@ class Queue:
         found = [json.loads(p.read_text()) for p in self.dir.glob("*.json")]
         return sorted(found, key=lambda e: (e["at"], e["id"]))
 
+    def prune(self, max_age: float) -> int:
+        """Delete handled events queued more than `max_age` seconds ago; return how many."""
+        cutoff = self._clock() - max_age
+        old = [p for p in self._done.glob("*.json") if p.stat().st_mtime < cutoff]
+        for path in old:
+            path.unlink()
+        return len(old)
+
     def ack(self, eid: str) -> bool:
         """Mark an event handled; False if it already was."""
         name = f"{eid}.json"

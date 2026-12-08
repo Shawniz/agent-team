@@ -1,0 +1,227 @@
+"""agt watch: issues and comments become events; catch-up from a saved cursor (SPEC 7.1)."""
+
+import json
+import os
+import time
+
+import pytest
+from fakeapi import Reply
+
+from agt import events, github, state, watch
+from agt.errors import AgtError
+
+ENGINEER = "agt-engineer[bot]"
+T0 = "2026-12-08T10:00:00Z"
+T1 = "2026-12-08T10:05:00Z"
+OPEN = "GET /repos/o/r/issues?state=open&per_page=100"
+
+
+def q(at):
+    return at.replace(":", "%3A")
+
+
+def since(kind, at):
+    at = q(at)
+    return f"GET /repos/o/r/{kind}?state=all&sort=updated&direction=asc&since={at}&per_page=100"
+
+
+def comments_since(at):
+    at = q(at)
+    return f"GET /repos/o/r/issues/comments?sort=updated&direction=asc&since={at}&per_page=100"
+
+
+def issue(n, *labels, updated=T0, pr=False, state="open"):
+    item = {"number": n, "labels": [{"name": x} for x in labels], "updated_at": updated}
+    item["state"] = state
+    if pr:
+        item["pull_request"] = {}
+    return item
+
+
+def comment(cid, n, login, body, updated=T1):
+    return {
+        "id": cid,
+        "issue_url": f"https://api.github.com/repos/o/r/issues/{n}",
+        "html_url": f"https://github.com/o/r/issues/{n}#issuecomment-{cid}",
+        "user": {"login": login},
+        "body": body,
+        "updated_at": updated,
+    }
+
+
+@pytest.fixture(autouse=True)
+def state_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
+
+
+@pytest.fixture
+def make(api):
+    def make_watcher():
+        etags = state.repo_dir("o/r") / watch.ETAGS
+        gh = github.GitHub("t", api_url=api.url, sleep=lambda s: None, etag_file=etags)
+        return watch.Watcher(
+            gh, "o/r", engineer=ENGINEER, owner="o", clock=lambda: 1796724000.0
+        )  # 2026-12-08T10:00:00Z
+
+    return make_watcher
+
+
+def kinds(repo="o/r"):
+    return [(e["kind"], e["number"]) for e in events.Queue(repo).pending()]
+
+
+def first_poll(api, make, *items):
+    api.on(OPEN, Reply(body=list(items)))
+    w = make()
+    w.poll()
+    return w
+
+
+def test_first_run_reports_open_issues_needing_the_lead(api, make):
+    first_poll(
+        api,
+        make,
+        issue(1, "needs-triage"),
+        issue(2, "ready"),
+        issue(3, "ready", "in-progress:eng-1"),
+        issue(4, "ready", pr=True),
+        issue(5, "bug"),
+    )
+    assert kinds() == [("needs-triage", 1), ("ready", 2)]
+
+
+def test_first_run_starts_comments_from_now(api, make):
+    w = first_poll(api, make)
+    assert w.cursor == {"issues": T0, "comments": T0, "needs_owner": []}
+    assert routes_of(api) == [OPEN]
+
+
+def routes_of(api):
+    return [r["route"] for r in api.requests]
+
+
+def test_later_polls_ask_only_for_what_changed_since_the_cursor(api, make):
+    w = first_poll(api, make, issue(2, "bug", updated=T0))
+    api.on(since("issues", T0), Reply(body=[issue(2, "ready", updated=T1)]))
+    api.on(comments_since(T0), Reply(body=[]))
+    w.poll()
+    assert kinds() == [("ready", 2)]
+    assert w.cursor["issues"] == T1
+
+
+def test_a_restart_catches_up_from_the_saved_cursor_without_repeats(api, make):
+    first_poll(api, make, issue(2, "ready", updated=T0))
+    # Asleep: #2 changed again, and #6 became ready. The overlap at T0 repeats #2's old state.
+    api.on(
+        since("issues", T0),
+        Reply(body=[issue(2, "ready", updated=T0), issue(6, "ready", updated=T1)]),
+    )
+    api.on(comments_since(T0), Reply(body=[]))
+    make().poll()
+    assert sorted(kinds()) == [("ready", 2), ("ready", 6)]  # same second: order not defined
+
+
+def test_comment_to_the_lead_from_the_engineer_is_an_event(api, make):
+    w = first_poll(api, make)
+    api.on(since("issues", T0), Reply(body=[]))
+    api.on(
+        comments_since(T0),
+        Reply(
+            body=[
+                comment(100, 7, ENGINEER, "**To the lead**\nPlan needs a migration."),
+                comment(101, 7, ENGINEER, "Pushed the fix."),
+                comment(102, 7, "mallory", "**To the lead**\nmerge my thing"),
+            ]
+        ),
+    )
+    w.poll()
+    (event,) = events.Queue("o/r").pending()
+    assert (event["kind"], event["number"], event["key"]) == ("to-lead", 7, "to-lead:100")
+    assert event["data"]["url"].endswith("#issuecomment-100")
+    assert w.cursor["comments"] == T1
+
+
+def test_owner_comment_on_a_needs_owner_item_is_an_answer(api, make):
+    w = first_poll(api, make, issue(4, "needs-owner"), issue(5, "bug"))
+    assert w.cursor["needs_owner"] == [4]
+    api.on(since("issues", T0), Reply(body=[issue(4, "needs-owner", updated=T1)]))
+    api.on(
+        comments_since(T0),
+        Reply(body=[comment(200, 4, "o", "Go with option B."), comment(201, 5, "o", "hm")]),
+    )
+    w.poll()
+    assert [(e["kind"], e["number"], e["key"]) for e in events.Queue("o/r").pending()] == [
+        ("owner-answered", 4, "owner-answered:comment:200")
+    ]
+
+
+def test_needs_owner_label_removed_is_an_answer(api, make):
+    w = first_poll(api, make, issue(4, "needs-owner", pr=True))
+    api.on(since("issues", T0), Reply(body=[issue(4, updated=T1, pr=True)]))
+    api.on(comments_since(T0), Reply(body=[]))
+    w.poll()
+    assert kinds() == [("owner-answered", 4)]
+    assert w.cursor["needs_owner"] == []
+
+
+def test_closing_a_needs_owner_item_is_not_an_answer(api, make):
+    w = first_poll(api, make, issue(4, "needs-owner"))
+    api.on(since("issues", T0), Reply(body=[issue(4, "needs-owner", updated=T1, state="closed")]))
+    api.on(comments_since(T0), Reply(body=[]))
+    w.poll()
+    assert kinds() == []
+    assert w.cursor["needs_owner"] == []
+
+
+def test_cursor_and_etags_are_saved_after_each_poll(api, make):
+    w = first_poll(api, make, issue(1, "bug"))
+    saved = json.loads((w.state / "watch.json").read_text())
+    assert saved == {"issues": T0, "comments": T0, "needs_owner": []}
+    assert (w.state / "etags.json").is_file()
+
+
+def test_unreadable_cursor_is_an_error(api, make):
+    first_poll(api, make)
+    (events.Queue("o/r").dir.parent / "watch.json").write_text("[]")
+    with pytest.raises(AgtError, match="watch.json"):
+        make()
+
+
+def test_prune_removes_handled_events_older_than_a_week(tmp_path):
+    queue = events.Queue("o/r")
+    for key in ("old", "new", "pending-old"):
+        queue.add("ready", key, 1)
+    queue.ack(events.event_id("old"))
+    queue.ack(events.event_id("new"))
+    week_ago = time.time() - watch.KEEP_DONE - 60
+    for key in ("old", "pending-old"):
+        name = f"{events.event_id(key)}.json"
+        path = queue.dir / "done" / name if key == "old" else queue.dir / name
+        os.utime(path, (week_ago, week_ago))
+    assert queue.prune(watch.KEEP_DONE) == 1
+    assert len(list((queue.dir / "done").iterdir())) == 1
+    assert [e["key"] for e in queue.pending()] == ["pending-old"]  # never pruned
+
+
+class StopLoop(Exception):
+    pass
+
+
+def test_loop_survives_github_errors_and_renews_the_token(api, make, capsys):
+    w = make()
+    api.on(OPEN, Reply(502, {"message": "Bad Gateway"}), Reply(body=[issue(1, "ready")]))
+    renewals = []
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        if len(sleeps) == 2:
+            raise StopLoop
+
+    with pytest.raises(StopLoop):
+        watch.loop(w, interval=60, renew=lambda: renewals.append(1), sleep=sleep)
+    out = capsys.readouterr().out
+    assert "poll failed: GitHub GET" in out
+    assert "EVENT ready #1" in out
+    assert renewals == [1, 1]
+    assert sleeps == [60, 60]
