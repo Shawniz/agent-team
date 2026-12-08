@@ -7,13 +7,15 @@ description: "Write or improve a GitHub issue to the team's ready standard: evid
 
 Pipeline: **draft-issue** (write the issue) → `issue-lint` (deterministic check) → **work-issue** (build it). This skill's one job is the issue. It never designs or builds.
 
+It is the lead's skill (the lead, `team/roles/lead.md` in agent-team): the lead has standing authority to file, amend, split and close issues as duplicates, and runs every GitHub write as its own bot with `agt as lead -- <command>`. Its escalation tests say what goes to the owner.
+
 The aim is an issue that is right first time: precise enough that two engineers would build the same thing and agree on when it's done, and small enough to become one readable PR. A good draft needs no later scoping step.
 
-The standard is the team template (`tools/agt/templates/issue.md` in agent-team), checked by `issue-lint`. `issue-lint` checks **structure**; you are responsible for **truth and precision**. A body can pass lint and still be wrong. If `issue-lint` is not found, stop and tell the human to install agent-tools.
+The standard is the team template (`tools/agt/templates/issue.md` in agent-team), checked by `issue-lint`. `issue-lint` checks **structure**; you are responsible for **truth and precision**. A body can pass lint and still be wrong. If `issue-lint` is not found, stop and tell the owner to install `agt` (`docs/setup.md` in agent-team).
 
 ## Modes
 
-- **New, with a person:** someone is planning or describing an issue with you.
+- **New, with a person:** the owner (or another person) is planning or describing an issue with you.
 - **New, from an agent:** an agent has been asked to file issues, e.g. from a PR's **Follow-ups** (`gh pr view <PR> --json body`), a review, or a list.
 - **Improve #N:** bring an existing issue up to standard (filed through a GitHub form, old backlog, or `needs-info` once its questions are answered). Same steps; you edit the issue instead of creating one.
 
@@ -21,8 +23,8 @@ The standard is the team template (`tools/agt/templates/issue.md` in agent-team)
 
 Every run ends with one outcome per issue:
 
-- **READY:** passes `issue-lint` in full. Label `ready`.
-- **NEEDS INFO:** only a person can answer what's missing. Passes `issue-lint --stage draft`, with the blocking questions listed. Label `needs-info`.
+- **READY:** passes `issue-lint` in full. The issue-lint workflow sets `ready`; this skill never sets it by hand.
+- **NEEDS INFO:** what's missing is a fact only the reporter knows, or a decision only the owner can make. Passes `issue-lint --stage draft`, with the blocking questions listed. Label `needs-info`.
 - **SPLIT:** too big for one PR. Becomes 2-5 sub-issues, each READY or NEEDS INFO.
 - **DUPLICATE:** an open issue already covers it.
 
@@ -30,7 +32,7 @@ Every run ends with one outcome per issue:
 
 - **One problem per issue.** Several problems become several issues; say so.
 - **Problem, not solution.** A suggested solution is one line under Evidence (`Suggested by <who>: ...`), never the goal.
-- **Don't invent.** Never make up criteria, numbers, steps or causes. What only a person can answer becomes an open question.
+- **Don't invent.** Never make up criteria, numbers, steps or causes. What only the reporter knows or only the owner can decide becomes an open question.
 - **Short.** Title at most 72 characters, saying what is wrong or missing ("Profile save returns 500 for emoji names", not "Bug in profile"). Problem at most 3 sentences.
 - Drafts go in **DRAFTS** = `$(git rev-parse --git-dir)/drafts` (`mkdir -p` it). Git never tracks or shows it, so no files are left in the working tree.
 
@@ -67,7 +69,7 @@ Search with 2-3 different keyword sets: `gh issue list --state all --search "<ke
 
 ## 5. Open questions
 
-Only for things a person must decide or know: `- [ ] <question> (blocks: <what it would change>)`. Don't answer them yourself or turn them into assumptions to reach READY. Any unticked question means **NEEDS INFO**. Tick one (`- [x] ... Answer: ... (<where answered>)`) only when a human has answered it.
+Only for facts the reporter must supply and decisions that meet an escalation test (owner): `- [ ] <question> (blocks: <what it would change>)`. Ordinary scope and design questions are the lead's to decide: decide them and state the decision in the body. Don't turn real questions into assumptions to reach READY. Any unticked question means **NEEDS INFO**. Tick one (`- [x] ... Answer: ... (<where answered>)`) only when whoever it was for (reporter or owner) has answered it.
 
 ## 6. Size
 
@@ -84,19 +86,23 @@ Only for things a person must decide or know: `- [ ] <question> (blocks: <what i
 
 ## 8. File or update
 
-**Who approves:**
-- With a person: wait for a yes (re-lint after any edits).
-- From an agent: file without asking only when a human asked for the filing (e.g. "file the follow-ups from PR #123"); otherwise show the drafts and wait. At most 5 issues per run; list the rest as drafts. Add the `agent-filed` label.
+**Authority:** the lead files without asking. Two exceptions:
+- **Draft-only mode:** when the owner has asked for drafts only, present them and stop; file nothing.
+- **With a person:** take their edits before filing (re-lint after any).
 
-**New issue:** `gh issue create --title "..." --body-file <draft> --label <bug|enhancement> --label <ready|needs-info> [--label agent-filed]`.
+At most 5 issues per run, within the lead's daily limit (`team.maxIssuesPerDay`); list the rest as drafts. Issues filed outside a conversation get the `agent-filed` label.
 
-**Improve #N:** first post the original as a comment (`Original report:` then every line quoted with `> `), then `gh issue edit <N> --title "..." --body-file <draft> --remove-label needs-triage --add-label <ready|needs-info>` (remove `needs-info` too when it becomes ready).
+Run each `gh` command below as `agt as lead -- gh ...`.
+
+**New issue:** `gh issue create --title "..." --body-file <draft> --label <bug|enhancement> [--label needs-info] [--label agent-filed]`.
+
+**Improve #N:** first post the original as a comment (`Original report:` then every line quoted with `> `), then `gh issue edit <N> --title "..." --body-file <draft> --remove-label needs-triage` (add `--add-label needs-info` for NEEDS INFO; `--remove-label needs-info` when it becomes READY).
 
 **Then, by outcome:**
-- READY: run `issue-lint <N>` on the posted issue; it must pass.
-- NEEDS INFO: `gh issue comment <N>` to the reporter with only the blocking questions, each with why it matters.
+- READY: run `issue-lint <N>` on the posted issue; it must pass. Once the issue-lint workflow run for the edit has finished, `gh issue view <N> --json labels` must show `ready`; if it doesn't, report that instead of adding the label.
+- NEEDS INFO: `gh issue comment <N>` with only the blocking questions, each addressed to whoever must answer it (the reporter, or the owner via `agt escalate`) and with why it matters.
 - SPLIT: create each sub-issue the same way, with `Part of #<parent>`; post a checklist of them on the parent.
-- DUPLICATE: comment on the new item (or tell the person) with the existing issue and what makes it the same. Close only if a human says so.
+- DUPLICATE: comment on the new item (or tell the person) with the existing issue and what makes it the same, then close it (`gh issue close <N> --duplicate-of <existing>`).
 
 When filing from a PR, comment on the PR with the issues created. If a label doesn't exist, retry without it and report which was missing; don't create labels unasked.
 

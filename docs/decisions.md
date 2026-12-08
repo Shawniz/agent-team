@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## draft-issue: the lead files; only the workflow sets `ready`
+
+- The lead files, amends, splits and closes duplicates without asking (SPEC 4.2), as its own
+  bot (`agt as lead`). Draft-only mode remains for when the owner asks for it.
+- `ready` has one writer: the issue-lint workflow (`issue-lint --apply`). draft-issue checks
+  the label appeared after the run and reports if it didn't, rather than adding it. It still
+  applies and removes `needs-info`, which lint leaves alone. Owner's decision.
+- Open questions are only for facts the reporter must supply and decisions meeting an
+  escalation test; ordinary scope questions are the lead's to decide.
+
 ## Phase 3 complete: required checks live on the sandbox
 
 - Released `v0.1.1` on `6ae8297` and moved `v0.1` there; CI's tag check passed and the
