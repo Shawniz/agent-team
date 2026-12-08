@@ -76,7 +76,7 @@ Otherwise:
 2. Implement the chosen design until they pass.
 3. Run `run-checks` until it is green:
    - On formatting or lint failures, run `run-checks --fix` first, review what it changed, then run `run-checks` again. Fix whatever remains by hand. If `--fix` says no fix command is configured, fix by hand.
-   - Never get to green by suppressing: no new ignore comments (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `#[allow(...)]` and the like), no edits to linter, formatter or type-checker config, no skipped or deleted tests. If a check seems wrong, write the code so it passes anyway and propose the check change under **Follow-ups**.
+   - Never get to green by suppressing: no new ignore comments (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `#[allow(...)]` and the like), no edits to linter, formatter or type-checker config, no skipped or deleted tests. If you can't make a check pass without suppressing it, send it to the lead.
    - Fix failures yourself; never report red as done.
 4. Run `pr-size` after each meaningful chunk. If it fails, or is clearly going to, stop and send it to the lead: the issue needs splitting. Do not push on past the budget.
 5. Rules while building:

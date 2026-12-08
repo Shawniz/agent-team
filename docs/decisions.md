@@ -6,8 +6,8 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 
 - A read-through of `team/`, fixing where a rule sat in two places or two places disagreed:
   - Lint suppressions: the handbook forbade them, while work-issue and the lead skill let
-    the lead allow one. Owner's decision: no exceptions. A check that seems wrong is passed
-    anyway and its change proposed under Follow-ups; changing a check is escalation test 4.
+    the lead allow one. Owner's decision: no exceptions. An engineer who can't pass a check without
+    suppressing it sends it to the lead; changing a check is escalation test 4.
     Existing tests are never weakened or edited to make them pass.
   - "Decisions are one-line comments" was in the handbook and the lead role; the role now
     points to the handbook.
