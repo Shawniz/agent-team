@@ -9,12 +9,17 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     ready           an open issue labelled ready with no in-progress:* claim
     to-lead         an engineer-bot comment starting with **To the lead**
     owner-answered  the owner commented on a needs-owner item, or its label was removed
+    review-needed   an open, non-draft PR whose head SHA the reviewer bot hasn't reviewed
+    review          a review submitted on an open PR (not the engineer bot's thread replies)
+    checks-done     every check run on an open PR's head SHA has completed
 
-The first run looks at open issues only; after that each poll asks GitHub only for issues
-and comments updated since the last one (a cursor saved in the state folder, with the ETag
-cache). So a restart, or a laptop waking from sleep, catches up from where it stopped; the
-overlap at the cursor is absorbed by the queue's dedupe. A failed poll is reported and
-retried at the next interval. Handled events older than KEEP_DONE are pruned hourly.
+The first run looks at open issues and PRs only; after that each poll asks GitHub only for
+issues and comments updated since the last one (a cursor saved in the state folder, with
+the ETag cache), and reports reviews submitted since the first run. Open PRs are read in
+full each poll; unchanged ones cost nothing (304). So a restart, or a laptop waking from
+sleep, catches up from where it stopped; the overlap at the cursor is absorbed by the
+queue's dedupe. A failed poll is reported and retried at the next interval. Handled
+events older than `watch.keepDays` (default 7) are pruned hourly.
 """
 
 from __future__ import annotations
@@ -35,7 +40,7 @@ from agt.errors import AgtError
 TO_LEAD = "**To the lead**"
 CURSOR = "watch.json"
 ETAGS = "etags.json"
-KEEP_DONE = 7 * 24 * 3600
+DAY = 24 * 3600
 PRUNE_EVERY = 3600
 RENEW_BEFORE = timedelta(minutes=10)
 
@@ -55,12 +60,14 @@ class Watcher:
         repo: str,
         *,
         engineer: str,
+        reviewer: str,
         owner: str,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.gh = gh
         self.repo = repo
         self.engineer = engineer  # the engineer bot's login
+        self.reviewer = reviewer  # the reviewer bot's login
         self.owner = owner
         self.queue = events.Queue(repo)
         self.state = state.repo_dir(repo)
@@ -112,6 +119,9 @@ class Watcher:
         else:
             self._comments(needs_owner)
         self.cursor["needs_owner"] = sorted(needs_owner)
+        self.cursor.setdefault("reviews_from", now)  # also for a cursor saved before PR events
+        for pr in self.gh.paginate(f"/repos/{self.repo}/pulls?state=open"):
+            self._pull(pr)
         self._save()
 
     def _issue(self, item: dict, needs_owner: set[int]) -> None:
@@ -132,6 +142,31 @@ class Watcher:
             self._add("needs-triage", f"needs-triage:{stamp}", n, data)
         if "ready" in labels and not any(x.startswith(CLAIM_PREFIX) for x in labels):
             self._add("ready", f"ready:{stamp}", n, data)
+
+    def _pull(self, pr: dict) -> None:
+        n, sha = pr["number"], pr["head"]["sha"]
+        data = {"title": pr.get("title", ""), "url": pr.get("html_url", ""), "sha": sha}
+        reviews = [
+            r
+            for r in self.gh.paginate(f"/repos/{self.repo}/pulls/{n}/reviews")
+            if r["state"] != "PENDING"
+        ]
+        for r in reviews:
+            author = r["user"]["login"]
+            if author == self.engineer or r["submitted_at"] < self.cursor["reviews_from"]:
+                continue
+            review = {"url": r["html_url"], "author": author, "state": r["state"].lower()}
+            self._add("review", f"review:{r['id']}", n, {**review, "sha": r["commit_id"]})
+        reviewed = any(
+            r["user"]["login"] == self.reviewer and r["commit_id"] == sha for r in reviews
+        )
+        if not pr["draft"] and not reviewed:
+            self._add("review-needed", f"review-needed:{n}:{sha}", n, data)
+        runs = self.gh.get(f"/repos/{self.repo}/commits/{sha}/check-runs?per_page=100")
+        runs = runs["check_runs"]
+        if runs and all(c["status"] == "completed" for c in runs):
+            checks = {c["name"]: c["conclusion"] for c in runs}
+            self._add("checks-done", f"checks-done:{n}:{sha}", n, {**data, "checks": checks})
 
     def _comments(self, needs_owner: set[int]) -> None:
         since = quote(self.cursor["comments"])
@@ -154,6 +189,7 @@ def loop(
     watcher: Watcher,
     *,
     interval: float,
+    keep: float,
     renew: Callable[[], None],
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
@@ -167,9 +203,25 @@ def loop(
         except github.GitHubError as e:
             print(f"poll failed: {e}; retrying in {interval:g}s", flush=True)
         if clock() - pruned >= PRUNE_EVERY:
-            watcher.queue.prune(KEEP_DONE)
+            watcher.queue.prune(keep)
             pruned = clock()
         sleep(interval)
+
+
+def _positive(key: str, default: str) -> float:
+    value = config.cfg(key, default)
+    try:
+        number = float(value)
+    except ValueError:
+        number = 0.0
+    if not number > 0:
+        raise AgtError(f".agentconfig {key} must be a positive number, not {value!r}")
+    return number
+
+
+def settings() -> tuple[float, float]:
+    """(poll interval, how long handled events are kept), in seconds, from .agentconfig."""
+    return _positive("watch.interval", "60"), _positive("watch.keepDays", "7") * DAY
 
 
 def main(argv: list[str], prog: str = "agt watch") -> int:
@@ -178,7 +230,7 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
     parser.add_argument("--once", action="store_true", help="poll once and exit")
     args = parser.parse_args(argv)
     repo = args.repo or gitutil.github_repo()
-    interval = float(config.cfg("watch.interval", "60"))
+    interval, keep = settings()
     lead = apps.identity("lead", repo)
     gh = github.GitHub(lead.token, etag_file=state.repo_dir(repo) / ETAGS)
     expires = [datetime.fromisoformat(lead.expires_at)]
@@ -189,13 +241,18 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
             gh.set_token(fresh.token)
             expires[0] = datetime.fromisoformat(fresh.expires_at)
 
-    watcher = Watcher(gh, repo, engineer=apps.bot_login("engineer"), owner=repo.split("/")[0])
-    print(f"agt watch: {repo} as {lead.login}, every {interval:g}s (Ctrl-C to stop)", flush=True)
+    bots = {role: apps.bot_login(role) for role in ("engineer", "reviewer")}
+    watcher = Watcher(gh, repo, **bots, owner=repo.split("/")[0])
+    print(
+        f"agt watch: {repo} as {lead.login}, every {interval:g}s, keeping handled events "
+        f"{keep / DAY:g} days (Ctrl-C to stop)",
+        flush=True,
+    )
     if args.once:
         watcher.poll()
         return 0
     try:
-        loop(watcher, interval=interval, renew=renew)
+        loop(watcher, interval=interval, keep=keep, renew=renew)
     except KeyboardInterrupt:
         print("agt watch: stopped", flush=True)
     return 0

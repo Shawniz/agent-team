@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## agt watch: pull requests (phase 6, second half)
+
+- Open PRs are read in full each poll (one list, plus reviews and check runs per PR); with
+  ETags an unchanged PR costs nothing.
+- `review-needed` (key: PR + head SHA): an open, non-draft PR with no submitted review by
+  the reviewer bot on its head SHA. A push is the re-review request.
+- `review` (key: review id): any submitted review since the watcher's first run, except the
+  engineer bot's (replying in a review thread creates a "commented" review). Reviews older
+  than that start are not replayed; a cursor saved before this change starts it at the
+  next poll.
+- `checks-done` (key: PR + head SHA): every check run on the head SHA has completed, with
+  each run's conclusion. Check runs, not check suites: GitHub can leave a suite queued for
+  an App that never runs. A workflow that starts after all others finished can come after
+  this event; the handoff reads the required checks itself (SPEC 8).
+- Live on the sandbox (scratch PR #12, closed, branch deleted): `review-needed` on opening,
+  `checks-done` once pr-checks finished, `review` for the reviewer bot's review; a re-poll
+  added none. The same run found the missing-cutoff crash above, now tested.
+
 ## agt watch: issues and comments (phase 6, first half)
 
 - Polls as the lead's bot, renewing its token 10 min before it expires. A failed poll is
@@ -15,8 +33,10 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - `owner-answered`: a comment by the repo owner on an item labelled `needs-owner`, or the
   label removed from an open item (the watcher keeps the set of `needs-owner` items).
   Closing such an item is not an answer.
-- Handled events are pruned hourly once they are 7 days old (owner's decision). Pending
-  events are never pruned.
+- Handled events are pruned hourly once older than `watch.keepDays` in `.agentconfig`
+  (default 7; owner's decision: a setting, not a constant). Pending events are never pruned.
+  `watch.interval` and `watch.keepDays` must be positive numbers, else watch stops with an
+  error naming the key.
 - Live on the sandbox (scratch issue #10, closed): a `needs-triage` issue became one event; a
   second poll added none. After setup step 6 (scratch issue #11, closed): the engineer bot's
   `**To the lead**` comment became one `to-lead` event; its other comment and a re-poll none.

@@ -11,6 +11,8 @@ from agt import events, github, state, watch
 from agt.errors import AgtError
 
 ENGINEER = "agt-engineer[bot]"
+REVIEWER = "agt-reviewer[bot]"
+PULLS = "GET /repos/o/r/pulls?state=open&per_page=100"
 T0 = "2026-12-08T10:00:00Z"
 T1 = "2026-12-08T10:05:00Z"
 OPEN = "GET /repos/o/r/issues?state=open&per_page=100"
@@ -56,11 +58,13 @@ def state_home(tmp_path, monkeypatch):
 
 @pytest.fixture
 def make(api):
+    api.on(PULLS, *[Reply(body=[]) for _ in range(5)])  # no open PRs, unless a test says so
+
     def make_watcher():
         etags = state.repo_dir("o/r") / watch.ETAGS
         gh = github.GitHub("t", api_url=api.url, sleep=lambda s: None, etag_file=etags)
         return watch.Watcher(
-            gh, "o/r", engineer=ENGINEER, owner="o", clock=lambda: 1796724000.0
+            gh, "o/r", engineer=ENGINEER, reviewer=REVIEWER, owner="o", clock=lambda: 1796724000.0
         )  # 2026-12-08T10:00:00Z
 
     return make_watcher
@@ -92,8 +96,8 @@ def test_first_run_reports_open_issues_needing_the_lead(api, make):
 
 def test_first_run_starts_comments_from_now(api, make):
     w = first_poll(api, make)
-    assert w.cursor == {"issues": T0, "comments": T0, "needs_owner": []}
-    assert routes_of(api) == [OPEN]
+    assert w.cursor == {"issues": T0, "comments": T0, "reviews_from": T0, "needs_owner": []}
+    assert routes_of(api) == [OPEN, PULLS]
 
 
 def routes_of(api):
@@ -176,7 +180,7 @@ def test_closing_a_needs_owner_item_is_not_an_answer(api, make):
 def test_cursor_and_etags_are_saved_after_each_poll(api, make):
     w = first_poll(api, make, issue(1, "bug"))
     saved = json.loads((w.state / "watch.json").read_text())
-    assert saved == {"issues": T0, "comments": T0, "needs_owner": []}
+    assert saved == {"issues": T0, "comments": T0, "reviews_from": T0, "needs_owner": []}
     assert (w.state / "etags.json").is_file()
 
 
@@ -193,12 +197,13 @@ def test_prune_removes_handled_events_older_than_a_week(tmp_path):
         queue.add("ready", key, 1)
     queue.ack(events.event_id("old"))
     queue.ack(events.event_id("new"))
-    week_ago = time.time() - watch.KEEP_DONE - 60
+    keep = 7 * watch.DAY
+    week_ago = time.time() - keep - 60
     for key in ("old", "pending-old"):
         name = f"{events.event_id(key)}.json"
         path = queue.dir / "done" / name if key == "old" else queue.dir / name
         os.utime(path, (week_ago, week_ago))
-    assert queue.prune(watch.KEEP_DONE) == 1
+    assert queue.prune(keep) == 1
     assert len(list((queue.dir / "done").iterdir())) == 1
     assert [e["key"] for e in queue.pending()] == ["pending-old"]  # never pruned
 
@@ -207,7 +212,7 @@ class StopLoop(Exception):
     pass
 
 
-def test_loop_survives_github_errors_and_renews_the_token(api, make, capsys):
+def test_loop_survives_github_errors_renews_the_token_and_prunes(api, make, capsys, monkeypatch):
     w = make()
     api.on(OPEN, Reply(502, {"message": "Bad Gateway"}), Reply(body=[issue(1, "ready")]))
     renewals = []
@@ -218,10 +223,131 @@ def test_loop_survives_github_errors_and_renews_the_token(api, make, capsys):
         if len(sleeps) == 2:
             raise StopLoop
 
+    pruned = []
+    monkeypatch.setattr(w.queue, "prune", pruned.append)
+    ticks = iter([0, 10, watch.PRUNE_EVERY + 10, watch.PRUNE_EVERY + 10])
     with pytest.raises(StopLoop):
-        watch.loop(w, interval=60, renew=lambda: renewals.append(1), sleep=sleep)
+        watch.loop(
+            w,
+            interval=60,
+            keep=123,
+            renew=lambda: renewals.append(1),
+            sleep=sleep,
+            clock=lambda: next(ticks),
+        )
     out = capsys.readouterr().out
     assert "poll failed: GitHub GET" in out
     assert "EVENT ready #1" in out
     assert renewals == [1, 1]
     assert sleeps == [60, 60]
+    assert pruned == [123]  # once, after PRUNE_EVERY
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [({}, (60, 7 * 86400)), ({"watch.interval": "30", "watch.keepDays": "0.5"}, (30, 43200))],
+)
+def test_settings_come_from_agentconfig(monkeypatch, values, expected):
+    monkeypatch.setattr(watch.config, "cfg", lambda key, default: values.get(key, default))
+    assert watch.settings() == expected
+
+
+@pytest.mark.parametrize("bad", ["0", "-1", "week", "nan"])
+def test_settings_must_be_positive_numbers(monkeypatch, bad):
+    monkeypatch.setattr(
+        watch.config, "cfg", lambda key, default: bad if key == "watch.keepDays" else default
+    )
+    with pytest.raises(AgtError, match="watch.keepDays must be a positive number"):
+        watch.settings()
+
+
+# ------------------------------------------------------------------- pull requests
+
+SHA, SHA2 = "a" * 40, "b" * 40
+
+
+def pull(n, sha=SHA, draft=False):
+    return {"number": n, "head": {"sha": sha}, "draft": draft, "html_url": f"u/{n}"}
+
+
+def review(rid, login, state="APPROVED", sha=SHA, at=T1):
+    return {
+        "id": rid,
+        "user": {"login": login},
+        "state": state,
+        "commit_id": sha,
+        "submitted_at": at,
+        "html_url": f"r/{rid}",
+    }
+
+
+def run(name, status="completed", conclusion="success"):
+    return {"name": name, "status": status, "conclusion": conclusion}
+
+
+def on_pr(api, n, sha=SHA, reviews=(), runs=()):
+    api.on(f"GET /repos/o/r/pulls/{n}/reviews?per_page=100", Reply(body=list(reviews)))
+    api.on(
+        f"GET /repos/o/r/commits/{sha}/check-runs?per_page=100",
+        Reply(body={"total_count": len(runs), "check_runs": list(runs)}),
+    )
+
+
+def poll_prs(api, make, *pulls):
+    api.replies[PULLS] = [Reply(body=list(pulls))]
+    api.on(OPEN, Reply(body=[]))
+    w = make()
+    w.poll()
+    return events.Queue("o/r").pending()
+
+
+def test_a_pr_without_a_review_of_its_head_needs_one(api, make):
+    on_pr(api, 12, reviews=[review(1, REVIEWER, sha=SHA2)])
+    on_pr(api, 13, reviews=[review(2, REVIEWER, "CHANGES_REQUESTED")])
+    on_pr(api, 14)
+    on_pr(api, 15, reviews=[review(3, REVIEWER, "PENDING")])
+    pending = poll_prs(api, make, pull(12), pull(13), pull(14, draft=True), pull(15))
+    needed = [(e["number"], e["key"]) for e in pending if e["kind"] == "review-needed"]
+    assert needed == [(12, f"review-needed:12:{SHA}"), (15, f"review-needed:15:{SHA}")]
+
+
+def test_reviews_since_the_first_run_are_events(api, make):
+    on_pr(
+        api,
+        12,
+        reviews=[
+            review(1, REVIEWER, "CHANGES_REQUESTED", at="2026-12-07T09:00:00Z"),  # before
+            review(2, REVIEWER, "APPROVED", at=T1),
+            review(3, ENGINEER, "COMMENTED", at=T1),  # the engineer's thread reply
+            review(4, "o", "COMMENTED", at=T1),
+        ],
+    )
+    pending = poll_prs(api, make, pull(12))
+    got = [(e["key"], e["data"]["state"], e["data"]["author"]) for e in pending]
+    got = [g for g in got if g[0].startswith("review:")]
+    assert got == [("review:2", "approved", REVIEWER), ("review:4", "commented", "o")]
+
+
+def test_checks_done_when_every_run_on_the_head_has_completed(api, make):
+    on_pr(api, 12, runs=[run("pr-checks / pr-size"), run("ci / test", conclusion="failure")])
+    on_pr(api, 13, runs=[run("ci / test"), run("ci / lint", status="in_progress")])
+    on_pr(api, 14)  # nothing has started yet
+    pending = poll_prs(api, make, pull(12), pull(13), pull(14))
+    done = [e for e in pending if e["kind"] == "checks-done"]
+    assert [(e["number"], e["data"]["checks"]) for e in done] == [
+        (12, {"pr-checks / pr-size": "success", "ci / test": "failure"})
+    ]
+
+
+def test_a_cursor_saved_before_pr_events_starts_reviews_from_now(api, make):
+    w = first_poll(api, make)
+    del w.cursor["reviews_from"]
+    w._save()
+    on_pr(api, 12, reviews=[review(1, REVIEWER, at="2026-12-08T09:00:00Z")])
+    api.replies[PULLS] = [Reply(body=[pull(12)])]
+    api.on(since("issues", T0), Reply(body=[]))
+    api.on(comments_since(T0), Reply(body=[]))
+    w = make()
+    w.poll()
+    assert w.cursor["reviews_from"] == T0
+    assert kinds() == []  # the old review is neither replayed nor missing: #12 was reviewed
