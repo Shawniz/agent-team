@@ -23,8 +23,9 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - Comment first, then label: a failure in between leaves an explained comment, not an
   unexplained label. Re-running posts a second comment (escalations aren't deduplicated).
 - The banner is `osascript display notification`, with the text passed as arguments so it
-  can't run as AppleScript. VERIFY on the sandbox run: the banner shows when agt runs from a
-  headless session (macOS may need notifications allowed for Script Editor).
+  can't run as AppleScript. Verified on the owner's Mac: `osascript` exits 0 but shows nothing
+  until Script Editor may notify (owner step, `docs/setup.md`); after that it shows. VERIFY
+  on the sandbox run: the banner shows when agt runs from a headless session.
 
 ## Per-repo state folder; pause; ETags kept across restarts
 
