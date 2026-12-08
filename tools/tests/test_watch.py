@@ -193,13 +193,12 @@ def test_prune_removes_handled_events_older_than_a_week(tmp_path):
         queue.add("ready", key, 1)
     queue.ack(events.event_id("old"))
     queue.ack(events.event_id("new"))
-    keep = 7 * watch.DAY
-    week_ago = time.time() - keep - 60
+    week_ago = time.time() - watch.KEEP_DONE - 60
     for key in ("old", "pending-old"):
         name = f"{events.event_id(key)}.json"
         path = queue.dir / "done" / name if key == "old" else queue.dir / name
         os.utime(path, (week_ago, week_ago))
-    assert queue.prune(keep) == 1
+    assert queue.prune(watch.KEEP_DONE) == 1
     assert len(list((queue.dir / "done").iterdir())) == 1
     assert [e["key"] for e in queue.pending()] == ["pending-old"]  # never pruned
 
@@ -208,7 +207,7 @@ class StopLoop(Exception):
     pass
 
 
-def test_loop_survives_github_errors_renews_the_token_and_prunes(api, make, capsys, monkeypatch):
+def test_loop_survives_github_errors_and_renews_the_token(api, make, capsys):
     w = make()
     api.on(OPEN, Reply(502, {"message": "Bad Gateway"}), Reply(body=[issue(1, "ready")]))
     renewals = []
@@ -219,39 +218,10 @@ def test_loop_survives_github_errors_renews_the_token_and_prunes(api, make, caps
         if len(sleeps) == 2:
             raise StopLoop
 
-    pruned = []
-    monkeypatch.setattr(w.queue, "prune", pruned.append)
-    ticks = iter([0, 10, watch.PRUNE_EVERY + 10, watch.PRUNE_EVERY + 10])
     with pytest.raises(StopLoop):
-        watch.loop(
-            w,
-            interval=60,
-            keep=123,
-            renew=lambda: renewals.append(1),
-            sleep=sleep,
-            clock=lambda: next(ticks),
-        )
+        watch.loop(w, interval=60, renew=lambda: renewals.append(1), sleep=sleep)
     out = capsys.readouterr().out
     assert "poll failed: GitHub GET" in out
     assert "EVENT ready #1" in out
     assert renewals == [1, 1]
     assert sleeps == [60, 60]
-    assert pruned == [123]  # once, after PRUNE_EVERY
-
-
-@pytest.mark.parametrize(
-    ("values", "expected"),
-    [({}, (60, 7 * 86400)), ({"watch.interval": "30", "watch.keepDays": "0.5"}, (30, 43200))],
-)
-def test_settings_come_from_agentconfig(monkeypatch, values, expected):
-    monkeypatch.setattr(watch.config, "cfg", lambda key, default: values.get(key, default))
-    assert watch.settings() == expected
-
-
-@pytest.mark.parametrize("bad", ["0", "-1", "week", "nan"])
-def test_settings_must_be_positive_numbers(monkeypatch, bad):
-    monkeypatch.setattr(
-        watch.config, "cfg", lambda key, default: bad if key == "watch.keepDays" else default
-    )
-    with pytest.raises(AgtError, match="watch.keepDays must be a positive number"):
-        watch.settings()

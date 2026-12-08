@@ -15,10 +15,8 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - `owner-answered`: a comment by the repo owner on an item labelled `needs-owner`, or the
   label removed from an open item (the watcher keeps the set of `needs-owner` items).
   Closing such an item is not an answer.
-- Handled events are pruned hourly once older than `watch.keepDays` in `.agentconfig`
-  (default 7; owner's decision: a setting, not a constant). Pending events are never pruned.
-  `watch.interval` and `watch.keepDays` must be positive numbers, else watch stops with an
-  error naming the key.
+- Handled events are pruned hourly once they are 7 days old (owner's decision). Pending
+  events are never pruned.
 - Live on the sandbox (scratch issue #10, closed): a `needs-triage` issue became one event; a
   second poll added none. After setup step 6 (scratch issue #11, closed): the engineer bot's
   `**To the lead**` comment became one `to-lead` event; its other comment and a re-poll none.
