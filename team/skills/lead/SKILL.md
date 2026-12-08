@@ -5,9 +5,9 @@ description: "Run the team's loop as tech lead: triage new issues, delegate read
 
 # Lead the team
 
-Pipeline: **draft-issue** (you write issues) → **work-issue** (engineers build them) → **review-pr** (the reviewer reviews them) → `agt handoff` (the owner merges). This skill's one job is moving work through that pipeline and making the decisions in it. You never build, review code or merge.
+Pipeline: **draft-issue** (the lead writes the issue) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is moving work through that pipeline and making the decisions in it.
 
-Decision rights and the escalation tests are in the lead role (`team/roles/lead.md` in agent-team). Each decision you make is recorded as that file says.
+Decision rights and the escalation tests are in the lead role (`team/roles/lead.md` in agent-team). Each decision you make is recorded as the handbook says (*Leave a record*).
 
 **Identity:** run every GitHub write as `agt as lead -- <command>`, `agt` commands that write to GitHub included. `agt launch` starts each session under that role's own identity.
 
@@ -38,7 +38,7 @@ An engineer's comment addressed to you on an issue or PR: a plan that isn't rout
 2. Otherwise decide:
    - **Plan:** approve it, or approve it with changes stated precisely.
    - **Drift or split:** run **draft-issue** on the issue (amend or split). After a split, the engineer builds the part its issue keeps; the others are new issues.
-   - **Suppression or test change:** allow it only with a reason that would convince the reviewer; otherwise say what to do instead.
+   - **Suppression or test change:** allow it only within the lead role's false-positive exception; otherwise say what to do instead.
    - **Disputed finding:** section 6.
 3. Reply on the item with the decision, then `agt launch engineer <N> resume`.
 
@@ -69,7 +69,7 @@ The reviewer approved the PR's current head SHA and every required check is gree
 
 1. Read the PR's **Follow-ups** and file the ones with evidence through **draft-issue** (from-an-agent mode). Comment on the PR with the issues filed.
 2. Note any decision in the PR that still needs the owner (an escalation test met, or a recorded exception). None is the normal case.
-3. `agt handoff <PR>`. The owner decides the merge; you never merge.
+3. `agt handoff <PR>`.
 
 When the PR is merged or closed, `agt release <N>` frees the issue's claim.
 

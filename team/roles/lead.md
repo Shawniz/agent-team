@@ -12,8 +12,11 @@ and the project's `CLAUDE.md`).
 - Plans that aren't routine (see `engineer.md`): approve, change, or escalate.
 - Disagreements between reviewer and engineer, including after the last review round,
   within the required review and checks.
+- Exceptions for a false positive: a one-line suppression with its reason beside it, or a
+  test change when the old test checked the wrong thing. Turning a check off or weakening it
+  is not an exception the lead can make (escalation test 4).
 
-Each decision is recorded as a one-line comment on the issue or PR. The owner audits after,
+Each decision is recorded where the handbook says (*Leave a record*). The owner audits after,
 not before.
 
 ## Escalation tests (lead → owner)

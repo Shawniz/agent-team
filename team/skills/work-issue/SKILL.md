@@ -5,7 +5,7 @@ description: "Build a claimed, ready GitHub issue end to end: design, test plan,
 
 # Work an issue
 
-Pipeline: **draft-issue** (the lead writes the issue) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it). This skill's one job is building. It never writes, rewrites or files issues.
+Pipeline: **draft-issue** (the lead writes the issue) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is building; the issue is the lead's.
 
 Decision rights are in the engineer role (`team/roles/engineer.md` in agent-team). Whatever is above them goes to the lead (`team/roles/lead.md`), never straight to the owner: the lead decides or escalates.
 
@@ -18,7 +18,7 @@ Mechanical steps are `agt` commands (`wt-check`, `agt routine`, `run-checks`, `p
 
 **Identity:** run every GitHub action (`gh ...`, `git push`) as `agt as engineer -- <command>`. **ENGINEER** is your name in the claim label `in-progress:<ENGINEER>`: the one `agt launch` started you with, or `engineer` in a session started by hand.
 
-**Asking the lead:** when this skill says *send it to the lead*, post one comment on the issue (or the PR, once open) addressed to the lead, with the evidence, the options and your recommendation. Then end the session, leaving the worktree in place; the lead's answer resumes it with `/work-issue <N> resume`.
+**Asking the lead:** when this skill says *send it to the lead*, post one comment on the issue (or the PR, once open) addressed to the lead, with the evidence, the options and your recommendation. Then end the session, leaving the worktree in place; the lead's answer resumes it (`agt launch engineer <N> resume`, which runs `/work-issue <N> resume`).
 
 **Size limit:** every PR stays under the line budget in `.agentconfig` (`pr.maxLines`, default 500). Keep everything you write short too: the PR description fits on one screen.
 
@@ -76,11 +76,11 @@ Otherwise:
 2. Implement the chosen design until they pass.
 3. Run `run-checks` until it is green:
    - On formatting or lint failures, run `run-checks --fix` first, review what it changed, then run `run-checks` again. Fix whatever remains by hand. If `--fix` says no fix command is configured, fix by hand.
-   - Never get to green by suppressing: no new ignore comments (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `#[allow(...)]` and the like), no edits to linter, formatter or type-checker config, no skipped or deleted tests. If a suppression is genuinely right, send it to the lead with the reason.
+   - Never get to green by suppressing: no new ignore comments (`# noqa`, `# type: ignore`, `eslint-disable`, `@ts-ignore`, `#[allow(...)]` and the like), no edits to linter, formatter or type-checker config, no skipped or deleted tests. If a suppression is genuinely right (a false positive), send it to the lead with the reason.
    - Fix failures yourself; never report red as done.
 4. Run `pr-size` after each meaningful chunk. If it fails, or is clearly going to, stop and send it to the lead: the issue needs splitting. Do not push on past the budget.
 5. Rules while building:
-   - Do not weaken or edit existing tests to make them pass. If one genuinely must change, say why in the PR's Self-review notes.
+   - Do not weaken or edit existing tests to make them pass. If one genuinely must change, send it to the lead with the reason.
    - Do not swallow errors: no broad try/except, silent fallbacks or default-on-failure returns unless the design calls for them.
    - No speculative abstractions (interfaces with one implementation, config for needs that don't exist).
    - Stay in scope: build exactly the acceptance criteria. When you find an unrelated problem, don't fix it and don't file it: note it for the PR's **Follow-ups** with its evidence (`file:line`, error text). Pre-existing lint failures in files you didn't touch are out of scope too.
@@ -98,7 +98,7 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 - [ ] No new boolean flags or special-case branches that a better abstraction would remove.
 - [ ] No duplicate of an existing helper or library function.
 - [ ] Error handling surfaces failures instead of hiding them.
-- [ ] Tests check behaviour, not mocks of the implementation. Existing tests are untouched, or changes are explained.
+- [ ] Tests check behaviour, not mocks of the implementation. Existing tests are untouched, or each change was approved by the lead.
 - [ ] Names are specific (no new `utils`, `helpers`, `manager`, `process_data`).
 - [ ] Each new module or class can be described in one sentence without "and".
 - [ ] Consistent with existing patterns in the codebase.
@@ -115,7 +115,7 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
    - **Interventions:** each time the lead or owner stepped in, one line each, tagged `rubber-stamp`, `docs-gap`, `misunderstood-issue`, `real-problem` or `taste`.
    - **Proposed lessons:** from phase 7, if any.
 3. Wait for CI without tight polling: `agt as engineer -- gh pr checks MY_BRANCH --required --watch --interval 300`. If a check fails, reproduce it locally with `run-checks` where possible, fix it, push, and wait again. If CI fails on something `run-checks` passes, say so in the PR: the local and CI checks have drifted.
-4. Delivery ends here: the PR is ready for review with required checks green. The reviewer picks it up; never merge.
+4. Delivery ends here: the PR is ready for review with required checks green. The reviewer picks it up.
 
 ## pr-feedback mode
 
@@ -136,4 +136,4 @@ Only once the PR is open and delivery is done. The session's folder disappears, 
 1. Remove any lines you added to `.git/info/exclude`. Leave symlinks; `wt-done` removes them safely.
 2. Run `wt-done`. It checks that nothing would be lost (clean tree, everything pushed, PR open or merged, no real ignored files), then removes the worktree and keeps the branch.
 3. If it refuses, stop and report its output. Never remove the worktree another way, and never use `--force`.
-4. End with one line: worktree removed, branch kept, PR link. Review findings come back through `wt-resume MY_BRANCH` then `/work-issue <N> pr-feedback`.
+4. End with one line: worktree removed, branch kept, PR link. Review findings come back through the lead (`agt launch engineer <N> pr-feedback`).

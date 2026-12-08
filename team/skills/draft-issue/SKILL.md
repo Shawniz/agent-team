@@ -5,13 +5,13 @@ description: "Write or improve a GitHub issue to the team's ready standard: evid
 
 # Draft an issue
 
-Pipeline: **draft-issue** (write the issue) → `issue-lint` (deterministic check) → **work-issue** (build it). This skill's one job is the issue. It never designs or builds.
+Pipeline: **draft-issue** (the lead writes the issue) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the issue. It never designs or builds.
 
-It is the lead's skill (the lead, `team/roles/lead.md` in agent-team): the lead has standing authority to file, amend, split and close issues as duplicates, and runs every GitHub write as its own bot with `agt as lead -- <command>`. Its escalation tests say what goes to the owner.
+It is the lead's skill: what the lead may decide, and what goes to the owner, is in the lead role (`team/roles/lead.md` in agent-team). Every GitHub write runs as the lead's bot, `agt as lead -- <command>`.
 
 The aim is an issue that is right first time: precise enough that two engineers would build the same thing and agree on when it's done, and small enough to become one readable PR. A good draft needs no later scoping step.
 
-The standard is the team template (`tools/agt/templates/issue.md` in agent-team), checked by `issue-lint`. `issue-lint` checks **structure**; you are responsible for **truth and precision**. A body can pass lint and still be wrong. If `issue-lint` is not found, stop and tell the owner to install `agt` (`docs/setup.md` in agent-team).
+The standard is the team template (`tools/agt/templates/issue.md` in agent-team), checked by `issue-lint`. `issue-lint` checks **structure**; you are responsible for **truth and precision**. A body can pass lint and still be wrong. If `issue-lint` is not found, stop and report that `agt` is not installed (`docs/setup.md` in agent-team).
 
 ## Modes
 
@@ -106,4 +106,4 @@ Run each `gh` command below as `agt as lead -- gh ...`.
 
 When filing from a PR, comment on the PR with the issues created. If a label doesn't exist, retry without it and report which was missing; don't create labels unasked.
 
-End with the issue URL(s), each with its outcome. For READY issues, say they can be built with `/work-issue <N>`.
+End with the issue URL(s), each with its outcome. READY issues are delegated to engineers by the lead skill.
