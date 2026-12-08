@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Phase 3 complete: required checks live on the sandbox
+
+- Released `v0.1.1` on `6ae8297` and moved `v0.1` there; CI's tag check passed and the
+  https install from `@v0.1` gave agt 0.1.1.
+- With the owner's go-ahead, the sandbox rulesets were disabled for one `agt setup` run, which
+  wrote `agt-pr-checks.yml`, added the required checks and re-enabled both rulesets.
+- VERIFY done: GitHub stores the required-checks rule as sent (plus
+  `do_not_enforce_on_create: false`), so a second `agt setup` run was all `unchanged` and
+  `agt doctor` was clean.
+- Temporary PR #7 (closed, branch deleted): `gh pr checks --required` listed exactly
+  `pr-checks / pr-size` and `pr-checks / pr-issue`. With no issue link, pr-issue was red and
+  the PR was BLOCKED; after `Closes #5` all three checks passed and it stayed BLOCKED only on
+  the required approving review.
+
 ## Required checks in the "agt: review" ruleset
 
 - "agt: review" requires `pr-checks / pr-size` and `pr-checks / pr-issue` (the names verified
