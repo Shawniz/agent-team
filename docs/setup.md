@@ -113,3 +113,12 @@ With Issues read, the engineer bot can't post its questions for the lead on the 
       target `refs/tags/v*.*.*` (fnmatch: `v*.*.*`), enforcement Active, rules "Restrict
       updates" and "Restrict deletions", no bypass. The moving `vX.Y` tags stay unprotected
       (see `docs/release.md`).
+
+## Phase 7: notifications
+
+`agt escalate` and `agt handoff` show a macOS banner. macOS attributes it to Script Editor and
+drops it silently until that app may notify.
+
+- [x] System Settings → Notifications → Script Editor → *Allow notifications*, style
+      *Banners* or *Alerts*. If Script Editor isn't listed, open it once and quit it. A Focus
+      mode hides banners too.
