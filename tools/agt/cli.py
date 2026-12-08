@@ -22,6 +22,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "doctor": ("agt.doctor", "report what's missing or misconfigured for a project"),
     "events": ("agt.events", "list the watcher's pending events for the lead, or ack them"),
     "escalate": ("agt.escalate", "hand a decision to the owner (needs-owner + comment + banner)"),
+    "handoff": ("agt.handoff", "hand a merge-ready PR to the owner (summary + banner)"),
     "guard": ("agt.guard", "Claude Code hook: refuse recursive deletes outside the session"),
     "install": ("agt.install", "link the team's skills into the Claude and Codex skill folders"),
     "issue-lint": ("agt.issue_lint", "check an issue against the quality bar"),

@@ -1,9 +1,10 @@
-"""agt handoff, part 1: gathering the merge-ready summary and checking it (SPEC 8)."""
+"""agt handoff: the merge-ready summary, its check, and posting it (SPEC 8)."""
 
 import pytest
 from fakeapi import Reply
 
 from agt import github, handoff
+from agt.errors import AgtError
 
 SHA = "a" * 40
 OLD = "b" * 40
@@ -194,3 +195,90 @@ def test_a_closed_draft_pr_without_an_issue_lists_each_problem(api, gh):
         "the PR is a draft",
         "the PR links no issue it closes",
     ]
+
+
+POST = "POST /repos/o/r/issues/9/comments"
+
+
+def handoff_run(gh, banners, decision="none"):
+    return handoff.handoff(gh, "o/r", 9, decision, banner=lambda t, m: banners.append((t, m)))
+
+
+def test_posts_the_summary_once_and_shows_a_banner(api, gh, capsys):
+    serve(api)
+    api.on(POST, Reply(201, {"html_url": "https://github.com/o/r/pull/9#issuecomment-5"}))
+    banners = []
+    assert handoff_run(gh, banners, "Adds a paid API key (test 2)") == 0
+    assert api.requests[-1]["route"] == POST
+    assert api.requests[-1]["body"]["body"] == (
+        f"<!-- agt:handoff {SHA} -->\n"
+        "@o **Ready for your merge decision:** [Fix the thing](https://github.com/o/r/pull/9)\n\n"
+        "- **Closes:** o/r#7\n"
+        "- **Review:** approve, 0 blocking, 1 suggestions (round 2 of 2)."
+        f" SHA reviewed: `{SHA}`. Rounds taken: 2.\n"
+        "- **Required checks:**\n"
+        "  - checks: success\n"
+        "  - size: success\n"
+        "- **Acceptance criteria** (covering tests in each line):\n"
+        "  - [x] Empty input is rejected (`test_rejects_empty`)\n"
+        "  - [x] Errors name the field (`test_error_names_field`)\n"
+        "- **Still needs your judgement:** Adds a paid API key (test 2)"
+    )
+    assert capsys.readouterr().out == (
+        f"HANDED OFF: o/r#9 at {SHA}\nhttps://github.com/o/r/pull/9#issuecomment-5\n"
+    )
+    assert banners == [("agt: o/r#9 ready to merge", "Fix the thing")]
+
+
+def test_a_pr_that_is_not_ready_is_refused_without_posting(api, gh, capsys):
+    serve(api, runs=[run("checks", conclusion="failure"), run("size", rid=2)])
+    banners = []
+    assert handoff_run(gh, banners) == 1
+    assert capsys.readouterr().out == "NOT READY: o/r#9\n- required check checks: failure\n"
+    assert POST not in [r["route"] for r in api.requests]
+    assert banners == []
+
+
+def test_the_same_sha_is_handed_off_only_once(api, gh, capsys):
+    earlier = {
+        "id": 4,
+        "body": f"<!-- agt:handoff {SHA} -->\n@o **Ready ...",
+        "html_url": "https://github.com/o/r/pull/9#issuecomment-4",
+    }
+    serve(
+        api,
+        comments=[verdict(SHA, "approve, 0 blocking, 0 suggestions (round 1 of 2)."), earlier],
+    )
+    banners = []
+    assert handoff_run(gh, banners) == 0
+    assert capsys.readouterr().out == (
+        f"HANDED OFF: o/r#9 at {SHA} (already)\nhttps://github.com/o/r/pull/9#issuecomment-4\n"
+    )
+    assert POST not in [r["route"] for r in api.requests]
+    assert banners == []
+
+
+def test_a_handoff_of_an_older_sha_does_not_count(api, gh):
+    older = {"id": 4, "body": f"<!-- agt:handoff {OLD} -->\n...", "html_url": "x"}
+    serve(api, comments=[verdict(SHA, "approve, 0 blocking, 0 suggestions (round 1 of 2)."), older])
+    api.on(POST, Reply(201, {"html_url": "y"}))
+    assert handoff_run(gh, []) == 0
+    assert api.requests[-1]["route"] == POST
+
+
+def test_a_failed_banner_fails_after_posting(api, gh):
+    serve(api)
+    api.on(POST, Reply(201, {"html_url": "y"}))
+
+    def broken(title, msg):
+        raise AgtError("notification failed: no")
+
+    with pytest.raises(AgtError, match="handoff posted on o/r#9, but notification"):
+        handoff.handoff(gh, "o/r", 9, banner=broken)
+    assert api.requests[-1]["route"] == POST
+
+
+def test_a_blank_owner_decision_is_refused(api, gh):
+    with pytest.raises(AgtError, match="--owner-decision is empty"):
+        handoff_run(gh, [], " ")
+    assert api.requests == []
