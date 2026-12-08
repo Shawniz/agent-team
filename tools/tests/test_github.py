@@ -146,3 +146,32 @@ def test_no_token_is_an_error(monkeypatch, fake_gh):
     fake_gh("echo 'not logged in' >&2; exit 1\n")
     with pytest.raises(AgtError, match="no GitHub token: set GH_TOKEN or run `gh auth login`"):
         github.token()
+
+
+def test_etags_persist_across_clients(api, tmp_path):
+    """The watcher's cache survives a restart: a new client's first GET is conditional."""
+    cache = tmp_path / "state" / "etags.json"
+    api.on(
+        "GET /repos/o/r/issues",
+        Reply(body=[{"number": 1}], headers={"ETag": '"v1"'}),
+        Reply(304),
+    )
+    first = github.GitHub("t", api_url=api.url, etag_file=cache)
+    first.get("/repos/o/r/issues")
+    first.save_etags()
+    second = github.GitHub("t", api_url=api.url, etag_file=cache)
+    assert second.get("/repos/o/r/issues") == [{"number": 1}]
+    assert api.requests[1]["headers"]["if-none-match"] == '"v1"'
+
+
+def test_save_without_an_etag_file_is_an_error(gh):
+    with pytest.raises(AssertionError):
+        gh.save_etags()
+
+
+@pytest.mark.parametrize("content", ["{not json", "[]", '{"u": 1}'])
+def test_unreadable_etag_file_is_an_error(tmp_path, content):
+    cache = tmp_path / "etags.json"
+    cache.write_text(content)
+    with pytest.raises(AgtError, match="etags.json"):
+        github.GitHub("t", etag_file=cache)

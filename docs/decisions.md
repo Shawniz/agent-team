@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Per-repo state folder; pause; ETags kept across restarts
+
+- State lives in `$XDG_STATE_HOME/agt/<owner>/<name>/` (default `~/.local/state`), so SPEC
+  7's `<repo>` is owner and name as two folders. Created on first use, never committed.
+- `agt pause` / `agt resume` set and clear a `paused` file there; both are idempotent and
+  per repo. Pausing stops new launches only; running sessions carry on.
+- The GitHub client takes an optional `etag_file`: it loads the cache on start and writes it
+  back (atomically) when told, so a restarted watcher's first poll is conditional. Only the
+  watcher uses it: a cached body is the reply to one identity's token, so the cache isn't
+  shared between roles. A corrupt cache is an error naming the file, not silently dropped.
 ## Phase 5 done: the contradiction sweep
 
 - A read-through of `team/`, fixing where a rule sat in two places or two places disagreed:
