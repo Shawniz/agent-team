@@ -101,3 +101,11 @@ def test_cli_acks_events(queue, capsys):
     assert events.main(["--repo", "o/r", "--ack", a]) == 0
     assert capsys.readouterr().out == f"ACKED: {a} (already)\n"
     assert queue.pending() == []
+
+
+def test_events_in_the_same_second_keep_their_order(queue):
+    same = events.Queue("o/r", clock=lambda: 1000.0)
+    keys = [f"k{i}" for i in range(20)]
+    for key in keys:
+        same.add("ready", key, 1)
+    assert [e["key"] for e in same.pending()] == keys

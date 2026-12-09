@@ -2,6 +2,33 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## The watcher wakes the lead
+
+- After each poll, with events pending and no lead running, `agt watch` starts
+  `claude -p "/lead <the pending events as JSON>"` in the project's main checkout. The
+  events are the lead's work list (lead skill, section 1), so the skill needs no `agt
+  events` step: the watcher acks exactly the events it passed once the session ends with
+  exit 0 and `is_error: false`. Events arriving meanwhile start the next session.
+- One lead at a time. A failed session keeps its events and the next try waits 10 min,
+  doubling to at most 4 h, so a broken setup doesn't start a paid session every minute.
+  Each run's JSON result is in `<state>/lead/<time>.json`.
+- Sessions (agt.session, shared with the launcher): auto mode, `agt guard` as a hook via
+  `--settings`, `AGT_GUARD_ROOT` = the checkout, and no personal GitHub access: GitHub tokens
+  removed, `GH_CONFIG_DIR` an empty folder, git's github.com credential helpers cleared.
+- **A `gh` stand-in** first on each session's PATH runs the real gh through `agt as
+  <role>` (directly when `agt as` already set GH_TOKEN). The skills run their reads as plain
+  `gh` (lead: `gh issue list`; work-issue: `gh issue view`), which would otherwise fail
+  without a login; now every gh call acts as the session's bot, with no rule to remember.
+  Live: plain `gh issue list` in a lead session ran as `agt-team-lead[bot]`; `gh api user`
+  got 403 (an App token can't read a user), so it wasn't the owner.
+- VERIFY live: a headless session in that environment got "not logged into any GitHub
+  hosts" from `gh`, and `git push` couldn't authenticate; `agt as lead -- gh api ...` and
+  `agt as lead -- git ls-remote` in the same environment worked as the lead's bot.
+- Events queued in the same second are now ordered by a nanosecond stamp (`queued_ns`);
+  before, they came out in id order.
+- A full lead run on the sandbox waits for the launcher (`agt launch`), which the lead
+  calls; it is part of the phase's live check.
+
 ## Work skipped for a limit or a pause is picked up again
 
 - The lead skill said a refused item "comes back with the next event", but the queue

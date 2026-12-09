@@ -34,7 +34,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
-from agt import apps, config, events, github, gitutil, state
+from agt import apps, config, events, github, gitutil, state, wake
 from agt.claim import PREFIX as CLAIM_PREFIX
 from agt.errors import AgtError
 
@@ -195,10 +195,12 @@ def loop(
     interval: float,
     keep: float,
     renew: Callable[[], None],
+    after_poll: Callable[[], None],
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> None:
-    """Poll forever. A failed poll is reported and tried again at the next interval."""
+    """Poll forever, then run `after_poll` (wake the lead). A failed poll is reported and
+    tried again at the next interval."""
     pruned = clock()
     while True:
         try:
@@ -206,10 +208,15 @@ def loop(
             watcher.poll()
         except github.GitHubError as e:
             print(f"poll failed: {e}; retrying in {interval:g}s", flush=True)
+        after_poll()
         if clock() - pruned >= PRUNE_EVERY:
             watcher.queue.prune(keep)
             pruned = clock()
         sleep(interval)
+
+
+def _no_lead() -> None:
+    """With --no-lead, events stay queued for a lead started by hand."""
 
 
 def _positive(key: str, default: str) -> float:
@@ -231,7 +238,8 @@ def settings() -> tuple[float, float]:
 def main(argv: list[str], prog: str = "agt watch") -> int:
     parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
     parser.add_argument("--repo", help="owner/name (default: the origin remote's repo)")
-    parser.add_argument("--once", action="store_true", help="poll once and exit")
+    parser.add_argument("--once", action="store_true", help="poll once and exit (no lead)")
+    parser.add_argument("--no-lead", action="store_true", help="queue events; don't wake the lead")
     args = parser.parse_args(argv)
     repo = args.repo or gitutil.github_repo()
     interval, keep = settings()
@@ -255,8 +263,13 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
     if args.once:
         watcher.poll()
         return 0
+    after_poll: Callable[[], None] = _no_lead
+    if not args.no_lead:
+        if args.repo and args.repo != gitutil.github_repo():
+            raise AgtError("run agt watch from the project's checkout: the lead works in it")
+        after_poll = wake.LeadRunner(watcher.queue, checkout=gitutil.main_checkout()).tick
     try:
-        loop(watcher, interval=interval, keep=keep, renew=renew)
+        loop(watcher, interval=interval, keep=keep, renew=renew, after_poll=after_poll)
     except KeyboardInterrupt:
         print("agt watch: stopped", flush=True)
     return 0
