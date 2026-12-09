@@ -63,7 +63,7 @@ class LeadRunner:
         logs.mkdir(exist_ok=True)
         self._log = logs / f"{stamp}.json"
         prompt = "/lead Events from agt watch, oldest first:\n" + json.dumps(pending, indent=1)
-        env = session.environment(self._env, root=self.checkout, state=self.state)
+        env = session.environment(self._env, role="lead", root=self.checkout, state=self.state)
         with self._log.open("w") as log:  # the session writes to its own copy
             self._proc = self._start(
                 session.claude_command(prompt, name=f"agt lead {stamp}"),

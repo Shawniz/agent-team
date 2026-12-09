@@ -40,8 +40,12 @@ def setup(tmp_path):
     now = [1000.0]
     starter = Starter()
     queue = events.Queue("o/r")
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "gh").write_text("#!/bin/sh\n")
+    (tmp_path / "bin" / "gh").chmod(0o755)
+    env = {"PATH": str(tmp_path / "bin")}
     lead = wake.LeadRunner(
-        queue, checkout=tmp_path / "proj", start=starter, clock=lambda: now[0], env={"PATH": "/b"}
+        queue, checkout=tmp_path / "proj", start=starter, clock=lambda: now[0], env=env
     )
     return lead, queue, starter, now
 
