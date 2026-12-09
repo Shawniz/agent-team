@@ -1,6 +1,7 @@
-"""launch: start an engineer session on an issue (SPEC 7.3, 7.4).
+"""launch: start an engineer or reviewer session (SPEC 7.3, 7.4).
 
     agt launch engineer <issue> [resume|pr-feedback]
+    agt launch reviewer <pr>
 
 New work: the issue must be labelled `ready`; launch picks a free engineer name (`eng-1`,
 `eng-2`, ...), claims the issue for it (`agt claim`), creates branch `issue-<N>-<slug>`
@@ -8,6 +9,11 @@ from the base branch in a worktree next to the main checkout (as `wt` does), and
 `claude -p "/work-issue <N>"` there in the background (agt.session: auto mode, agt guard,
 gh as the engineer's bot). `resume` and `pr-feedback` restart the issue's claimed engineer
 in its existing branch and worktree. Commits in the session are the engineer bot's.
+
+Reviewer: checks out the PR's head SHA, detached, in a worktree `<main>-review-<N>`
+(reused and moved on a re-review) and starts `codex exec "$review-pr <N>"` there in the
+background, in Codex's workspace-write sandbox with network (writes outside the worktree
+and temp folders are refused by the OS). One reviewer per PR at a time; no other limit.
 
 Refused (exit 1, nothing changed) while paused (`agt pause`), at `team.maxEngineers` live
 engineer sessions (default 1), or when the issue's session is already running. Each launch
@@ -23,6 +29,7 @@ import re
 import subprocess
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from agt import apps, claim, config, github, gitutil, session, state
@@ -32,16 +39,16 @@ MODES = ("resume", "pr-feedback")
 LOG = "launches.log"
 
 
-def alive(pid: int) -> bool:
-    """True if `pid` is a running Claude process (not a reused pid)."""
+def alive(pid: int, program: str = "claude") -> bool:
+    """True if `pid` is a running `program` process (not a reused pid)."""
     r = subprocess.run(["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True)
-    return r.returncode == 0 and "claude" in r.stdout
+    return r.returncode == 0 and program in r.stdout
 
 
 class Launches:
     """The launch log: one JSON object per line."""
 
-    def __init__(self, repo: str, *, alive: Callable[[int], bool] = alive) -> None:
+    def __init__(self, repo: str, *, alive: Callable[[int, str], bool] = alive) -> None:
         self.path = state.repo_dir(repo) / LOG
         self._alive = alive
 
@@ -51,7 +58,11 @@ class Launches:
         return [json.loads(line) for line in self.path.read_text().splitlines() if line]
 
     def live(self, role: str) -> list[dict]:
-        return [e for e in self.entries() if e["role"] == role and self._alive(e["pid"])]
+        return [
+            e
+            for e in self.entries()
+            if e["role"] == role and self._alive(e["pid"], e.get("program", "claude"))
+        ]
 
     def record(self, entry: dict) -> None:
         with self.path.open("a") as f:
@@ -145,7 +156,11 @@ def engineer(
         path = path_for(branch)
         bot = identity("engineer", repo)  # its commits are the engineer bot's
         job = {"role": "engineer", "number": number, "mode": mode, "name": name, "branch": branch}
-        return _start(repo, job, path, (bot.login, bot.email), start, launches)
+        prompt = f"/work-issue {number}{' ' + mode if mode else ''}\n\n"
+        prompt += f"You are engineer {name}: your claim label is in-progress:{name}."
+        cmd = session.claude_command(prompt, name=f"agt {name} #{number}")
+        what = f"{name} on {mode} of #{number}" if mode else f"{name} on #{number}"
+        return _start(repo, Session(job, cmd, path, (bot.login, bot.email), what), start, launches)
 
     if mode is not None:
         if len(holders) != 1:
@@ -170,27 +185,66 @@ def engineer(
         raise
 
 
-def _start(
+def reviewer(
+    gh: github.GitHub,
     repo: str,
-    job: dict,
-    path: Path,
-    author: tuple[str, str],
-    start: Callable[..., subprocess.Popen],
-    launches: Launches,
+    number: int,
+    *,
+    start: Callable[..., subprocess.Popen] = subprocess.Popen,
+    launches: Launches | None = None,
 ) -> int:
-    n, name, mode = job["number"], job["name"], job["mode"]
+    launches = launches or Launches(repo)
+    if state.paused(repo):
+        print(f"REFUSED: {repo} is paused (`agt resume` to allow launches)")
+        return 1
+    if any(e["number"] == number for e in launches.live("reviewer")):
+        print(f"REFUSED: a reviewer session for #{number} is already running")
+        return 1
+    pr = gh.get(f"/repos/{repo}/pulls/{number}")
+    if pr["state"] != "open":
+        print(f"REFUSED: #{number} is {pr['state']}")
+        return 1
+    sha = pr["head"]["sha"]
+    main = str(gitutil.main_checkout())
+    gitutil.git("-C", main, "fetch", "-q", "origin", f"pull/{number}/head")
+    path = gitutil.main_checkout().parent / f"{gitutil.main_checkout().name}-review-{number}"
+    if path.is_dir():
+        gitutil.git("-C", str(path), "checkout", "-q", "--detach", sha)
+    else:
+        gitutil.git("-C", main, "worktree", "add", "-q", "--detach", str(path), sha)
+    job = {"role": "reviewer", "number": number, "sha": sha, "program": "codex"}
+    cmd = session.codex_command(f"$review-pr {number}", cwd=path)
+    return _start(
+        repo, Session(job, cmd, path, None, f"on #{number} at {sha[:7]}"), start, launches
+    )
+
+
+@dataclass
+class Session:
+    """One session to start: its log entry, command, folder, git author and description."""
+
+    job: dict
+    cmd: list[str]
+    path: Path
+    author: tuple[str, str] | None
+    what: str
+
+
+def _start(
+    repo: str, s: Session, start: Callable[..., subprocess.Popen], launches: Launches
+) -> int:
+    job, path, author = s.job, s.path, s.author
+    role, n = job["role"], job["number"]
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     sessions = state.repo_dir(repo) / "sessions"
     sessions.mkdir(exist_ok=True)
-    log = sessions / f"{stamp}-{name}-{n}.json"
-    prompt = f"/work-issue {n}{' ' + mode if mode else ''}\n\n"
-    prompt += f"You are engineer {name}: your claim label is in-progress:{name}."
+    log = sessions / f"{stamp}-{job.get('name', role)}-{n}.log"
     env = session.environment(
-        dict(os.environ), role="engineer", root=path, state=state.repo_dir(repo), author=author
+        dict(os.environ), role=role, root=path, state=state.repo_dir(repo), author=author
     )
     with log.open("w") as out:  # the session writes to its own copy
         proc = start(
-            session.claude_command(prompt, name=f"agt {name} #{n}"),
+            s.cmd,
             cwd=path,
             env=env,
             stdout=out,
@@ -199,17 +253,22 @@ def _start(
             start_new_session=True,  # outlives the lead that launched it
         )
     launches.record({**job, "at": stamp, "pid": proc.pid, "worktree": str(path), "log": str(log)})
-    what = f"{mode} of #{n}" if mode else f"#{n}"
-    print(f"LAUNCHED: engineer {name} on {what} (pid {proc.pid}, {path}, log {log})")
+    print(f"LAUNCHED: {role} {s.what} (pid {proc.pid}, {path}, log {log})")
     return 0
 
 
 def main(argv: list[str], prog: str = "agt launch") -> int:
-    parser = argparse.ArgumentParser(prog=prog, description="start an engineer session")
+    parser = argparse.ArgumentParser(prog=prog, description="start an engineer or reviewer")
     sub = parser.add_subparsers(dest="role", required=True)
     eng = sub.add_parser("engineer", help="start work-issue on an issue")
     eng.add_argument("issue", help="issue number, or owner/name#number")
     eng.add_argument("mode", nargs="?", choices=MODES)
+    rev = sub.add_parser("reviewer", help="start review-pr (Codex) on a PR")
+    rev.add_argument("pr", help="pull request number, or owner/name#number")
     args = parser.parse_args(argv)
+    gh = github.GitHub(github.token())
+    if args.role == "reviewer":
+        repo, number = gitutil.issue_ref(args.pr, what="pull request")
+        return reviewer(gh, repo, number)
     repo, number = gitutil.issue_ref(args.issue)
-    return engineer(github.GitHub(github.token()), repo, number, args.mode)
+    return engineer(gh, repo, number, args.mode)
