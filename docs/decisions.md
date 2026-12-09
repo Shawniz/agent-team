@@ -2,6 +2,28 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## agt launch engineer
+
+- New work needs `ready` (SPEC 7.4). Launch picks the lowest free name `eng-1`, `eng-2`, ...
+  (free: no live session has it), claims the issue, creates `issue-<N>-<slug>` from the
+  base branch in a worktree where `wt` would put it, and starts `claude -p "/work-issue <N>"`
+  in its own process group, so it outlives the lead that launched it. The prompt names the
+  engineer (work-issue's ENGINEER).
+- `resume` and `pr-feedback` restart the issue's one claimed engineer in its branch,
+  reusing its worktree or recreating it from the local or remote branch.
+- If anything fails after a new claim (the worktree, the bot identity, starting Claude), the
+  claim is released before the error is reported: otherwise the issue would stay claimed
+  with no session working on it, and nothing would notice.
+- Refused (exit 1, nothing changed): paused; `team.maxEngineers` live engineer sessions
+  (default 1); the issue's session already running; not `ready`; the claim refused. A live
+  session is a pid from `launches.log` that is still a `claude` process.
+- **Commits are the engineer bot's.** The lead runs `agt as lead -- agt launch ...`, so
+  without care the session would inherit the lead bot as git author, or fall back to the
+  owner's git identity. Sessions drop inherited author settings, and launch sets the
+  engineer bot's (one `agt.apps.identity` call per launch).
+- Not yet live: a real engineer run is the phase's live check, with an `agt` release
+  that has these commands installed (sessions run the installed `agt`).
+
 ## The watcher wakes the lead
 
 - After each poll, with events pending and no lead running, `agt watch` starts

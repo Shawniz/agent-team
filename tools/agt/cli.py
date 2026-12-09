@@ -28,6 +28,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "issue-lint": ("agt.issue_lint", "check an issue against the quality bar"),
     "protected": ("agt.protected", "fail if any file is under a protected path"),
     "pr-issue": ("agt.pr_issue", "fail unless a PR links the issue it closes"),
+    "launch": ("agt.launch", "start an engineer session on an issue (claim, worktree, Claude)"),
     "pause": ("agt.pause", "stop new launches for a repo (running sessions carry on)"),
     "pr-size": ("agt.pr_size", "fail if the branch diff is over the line budget"),
     "release": ("agt.release", "remove an issue's in-progress:* claim"),

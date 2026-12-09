@@ -30,6 +30,8 @@ def test_environment_leaves_github_only_to_agt_as(tmp_path, gh_dir):
         "GIT_CONFIG_COUNT": "1",
         "GIT_CONFIG_KEY_0": "core.editor",
         "GIT_CONFIG_VALUE_0": "vi",
+        "GIT_AUTHOR_NAME": "agt-lead[bot]",
+        "GIT_COMMITTER_EMAIL": "1+agt-lead[bot]@users.noreply.github.com",
     }
     env = session.environment(base, role="lead", root=Path("/w/proj"), state=state)
     assert env["PATH"] == f"{state / 'bin-lead'}:{gh_dir}:/bin" and env["HOME"] == "/home/me"
@@ -42,7 +44,16 @@ def test_environment_leaves_github_only_to_agt_as(tmp_path, gh_dir):
     assert env["GIT_CONFIG_KEY_0"] == "core.editor"
     assert env["GIT_CONFIG_KEY_1"] == "credential.https://github.com.helper"
     assert env["GIT_CONFIG_VALUE_1"] == ""
+    assert not [k for k in env if k.startswith(("GIT_AUTHOR", "GIT_COMMITTER"))]
     assert base["GH_TOKEN"] == "owner"  # not modified in place
+
+
+def test_environment_sets_the_bot_as_author(tmp_path, gh_dir):
+    author = ("agt-engineer[bot]", "2+agt-engineer[bot]@users.noreply.github.com")
+    base = {"PATH": str(gh_dir), "GIT_AUTHOR_NAME": "agt-lead[bot]"}
+    env = session.environment(base, role="engineer", root=tmp_path, state=tmp_path, author=author)
+    for who in ("AUTHOR", "COMMITTER"):
+        assert (env[f"GIT_{who}_NAME"], env[f"GIT_{who}_EMAIL"]) == author
 
 
 def test_claude_command_runs_a_skill_headless_with_the_guard():
