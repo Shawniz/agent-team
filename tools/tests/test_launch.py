@@ -182,3 +182,39 @@ def test_log_is_one_json_object_per_line(repo):
     log.record({"role": "engineer", "number": 2, "name": "eng-2", "pid": 2})
     lines = log.path.read_text().splitlines()
     assert [json.loads(line)["number"] for line in lines] == [1, 2]
+
+
+def claimed_ok(api):
+    api.on(ISSUE, issue("ready"), issue("ready"), issue("ready", "in-progress:eng-1"))
+    api.on("POST /repos/o/r/labels", Reply(201, {}))
+    api.on("POST /repos/o/r/issues/7/labels", Reply(body=labels("ready", "in-progress:eng-1")))
+    # release re-reads the issue, then removes the label
+    api.on(ISSUE, issue("ready", "in-progress:eng-1"))
+    api.on("DELETE /repos/o/r/issues/7/labels/in-progress%3Aeng-1", Reply(body=[]))
+
+
+def released(api):
+    return "DELETE /repos/o/r/issues/7/labels/in-progress%3Aeng-1" in [
+        r["route"] for r in api.requests
+    ]
+
+
+def test_a_failed_worktree_releases_the_claim(api, gh, repo):
+    claimed_ok(api)
+    (repo.root / "proj-issue-7-fix-the-login-page").mkdir()  # a leftover folder
+    with pytest.raises(AgtError, match="already exists"):
+        run(gh, Starter())
+    assert released(api)
+    assert entries() == []
+
+
+def test_a_session_that_cannot_start_releases_the_claim(api, gh, repo):
+    claimed_ok(api)
+
+    def no_claude(cmd, **kwargs):
+        raise FileNotFoundError("claude")
+
+    with pytest.raises(FileNotFoundError):
+        run(gh, no_claude)
+    assert released(api)
+    assert entries() == []

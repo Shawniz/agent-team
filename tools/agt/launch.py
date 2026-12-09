@@ -140,30 +140,34 @@ def engineer(
     labels = {lab["name"].lower() for lab in issue["labels"]}
     holders = claim.holders(issue["labels"])
     branch = _existing_branch(number)
-    if mode is None:
-        if "ready" not in labels:
-            print(f"REFUSED: #{number} is not labelled ready")
-            return 1
-        taken = {e["name"] for e in live}
-        name = next(f"eng-{k}" for k in range(1, limit + 2) if f"eng-{k}" not in taken)
-        if claim.claim(gh, repo, number, name) != 0:
-            return 1
-        if branch:  # started before (a session died before its first resume)
-            path = _resume_worktree(branch)
-        else:
-            branch = f"issue-{number}-{slug(issue['title'])}"
-            path = _new_worktree(branch)
-    else:
+
+    def launch_in(path_for: Callable[[str], Path], branch: str, name: str) -> int:
+        path = path_for(branch)
+        bot = identity("engineer", repo)  # its commits are the engineer bot's
+        job = {"role": "engineer", "number": number, "mode": mode, "name": name, "branch": branch}
+        return _start(repo, job, path, (bot.login, bot.email), start, launches)
+
+    if mode is not None:
         if len(holders) != 1:
             print(f"REFUSED: #{number} has no single claim to {mode} ({holders or 'none'})")
             return 1
-        name = holders[0]
         if branch is None:
             raise AgtError(f"#{number} has no issue-{number}-* branch to {mode}")
-        path = _resume_worktree(branch)
-    bot = identity("engineer", repo)  # its commits are the engineer bot's
-    job = {"role": "engineer", "number": number, "mode": mode, "name": name, "branch": branch}
-    return _start(repo, job, path, (bot.login, bot.email), start, launches)
+        return launch_in(_resume_worktree, branch, holders[0])
+    if "ready" not in labels:
+        print(f"REFUSED: #{number} is not labelled ready")
+        return 1
+    taken = {e["name"] for e in live}
+    name = next(f"eng-{k}" for k in range(1, limit + 2) if f"eng-{k}" not in taken)
+    if claim.claim(gh, repo, number, name) != 0:
+        return 1
+    try:
+        if branch:  # started before (a session died before its first resume)
+            return launch_in(_resume_worktree, branch, name)
+        return launch_in(_new_worktree, f"issue-{number}-{slug(issue['title'])}", name)
+    except (AgtError, OSError):
+        claim.release(gh, repo, number)  # no session would ever work on this claim
+        raise
 
 
 def _start(

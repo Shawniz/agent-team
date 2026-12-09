@@ -11,6 +11,9 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   engineer (work-issue's ENGINEER).
 - `resume` and `pr-feedback` restart the issue's one claimed engineer in its branch,
   reusing its worktree or recreating it from the local or remote branch.
+- If anything fails after a new claim (the worktree, the bot identity, starting Claude), the
+  claim is released before the error is reported: otherwise the issue would stay claimed
+  with no session working on it, and nothing would notice.
 - Refused (exit 1, nothing changed): paused; `team.maxEngineers` live engineer sessions
   (default 1); the issue's session already running; not `ready`; the claim refused. A live
   session is a pid from `launches.log` that is still a `claude` process.
