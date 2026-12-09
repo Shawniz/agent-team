@@ -8,6 +8,10 @@ a session is restarted: `agt launch engineer <N> resume`, or `agt launch reviewe
 After MAX_AUTO restarts in a row, or a restart that fails, it queues a `session-died`
 event instead, and the lead decides; a GitHub error (no network yet after waking) is just
 retried at the next poll. Nothing is restarted while paused.
+
+It also starts launches that were refused because the issue's or PR's session was still
+running (agt.launch.waiting), once that session has ended; a refusal then goes to the lead
+as `session-died`.
 """
 
 from __future__ import annotations
@@ -39,7 +43,8 @@ class Reviver:
     def _launch(self, entry: dict) -> int:
         if entry["role"] == "reviewer":
             return launch.reviewer(self.gh, self.repo, entry["number"], auto=True)
-        return launch.engineer(self.gh, self.repo, entry["number"], "resume", auto=True)
+        mode = entry["mode"] if entry.get("waiting") else "resume"
+        return launch.engineer(self.gh, self.repo, entry["number"], mode, auto=True)
 
     def dead(self) -> list[dict]:
         """The latest launch per (role, number), where that session died mid-work."""
@@ -71,6 +76,7 @@ class Reviver:
     def tick(self) -> None:
         if state.paused(self.repo):
             return
+        self._start_waiting()
         for entry in self.dead():
             role, n = entry["role"], entry["number"]
             key = f"session-died:{role}:{n}:{entry['at']}"
@@ -90,5 +96,30 @@ class Reviver:
                 except AgtError as e:
                     reason = f"the restart failed: {e}"
             data = {"role": role, "log": entry["log"], "reason": reason}
+            if self.queue.add("session-died", key, n, data):
+                print(f"EVENT session-died #{n} ({role}: {reason})", flush=True)
+
+    def _start_waiting(self) -> None:
+        """Start each waiting launch whose issue's or PR's session has ended."""
+        for item in launch.waiting(self.repo):
+            role, n, mode = item["role"], item["number"], item["mode"]
+            if any(e["number"] == n for e in self.launches.live(role)):
+                continue
+            what = f"{role} on #{n}" + (f" ({mode})" if mode else "")
+            print(f"LAUNCH: {what}, queued while its last session ran", flush=True)
+            try:
+                result = self._relaunch({**item, "waiting": True})
+            except github.GitHubError as e:  # e.g. no network yet after waking
+                print(f"LAUNCH: #{n} not started yet ({e}); trying again next poll")
+                continue
+            except AgtError as e:
+                result, reason = 1, f"the queued launch{f' ({mode})' if mode else ''} failed: {e}"
+            else:
+                reason = f"the queued launch{f' ({mode})' if mode else ''} was refused"
+            launch.stop_waiting(self.repo, role, n)
+            if result == 0:
+                continue
+            key = f"session-died:{role}:{n}:waiting:{len(self.launches.entries())}"
+            data = {"role": role, "log": "", "reason": reason}
             if self.queue.add("session-died", key, n, data):
                 print(f"EVENT session-died #{n} ({role}: {reason})", flush=True)

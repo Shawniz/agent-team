@@ -138,3 +138,63 @@ def test_a_github_error_is_retried_at_the_next_poll(world):
     assert events.Queue("o/r").pending() == []
     reviver.tick()
     assert len(restarts) == 2
+
+
+@pytest.fixture
+def queued(tmp_path):
+    """A reviver with a live engineer for #7 and a pr-feedback launch waiting on it."""
+    live, asked, results = {11}, [], []
+    launches = launch.Launches("o/r", alive=lambda pid, program: pid in live)
+
+    def relaunch(entry):
+        asked.append((entry["role"], entry["number"], entry.get("mode")))
+        outcome = results.pop(0) if results else 0
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    record(launches, tmp_path, 7, log=DONE)  # ends cleanly once no longer live
+    launch.wait_for("o/r", "engineer", 7, "pr-feedback")
+    reviver = revive.Reviver(None, "o/r", launches=launches, relaunch=relaunch)
+    return reviver, live, asked, results
+
+
+def test_a_waiting_launch_starts_once_the_running_session_ends(queued, capsys):
+    reviver, live, asked, _ = queued
+    reviver.tick()
+    assert asked == []  # the session it waits on is still running
+    live.clear()
+    reviver.tick()
+    reviver.tick()
+    assert asked == [("engineer", 7, "pr-feedback")]  # once, not every poll
+    assert launch.waiting("o/r") == []
+    assert "LAUNCH: engineer on #7 (pr-feedback), queued while" in capsys.readouterr().out
+
+
+def test_a_waiting_launch_that_is_refused_goes_to_the_lead(queued):
+    reviver, live, asked, results = queued
+    live.clear()
+    results.append(1)
+    reviver.tick()
+    (event,) = events.Queue("o/r").pending()
+    assert (event["kind"], event["number"]) == ("session-died", 7)
+    assert "queued launch (pr-feedback) was refused" in event["data"]["reason"]
+    assert launch.waiting("o/r") == []
+
+
+def test_a_waiting_launch_is_kept_on_a_github_error(queued):
+    reviver, live, asked, results = queued
+    live.clear()
+    results.append(github.GitHubError("cannot reach GitHub", 0))
+    reviver.tick()
+    assert launch.waiting("o/r") != [] and events.Queue("o/r").pending() == []
+    reviver.tick()
+    assert len(asked) == 2
+
+
+def test_no_waiting_launch_starts_while_paused(queued):
+    reviver, live, asked, _ = queued
+    live.clear()
+    pause.run("o/r", pause=True)
+    reviver.tick()
+    assert asked == []
