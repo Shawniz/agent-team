@@ -78,7 +78,9 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - After the change, `agt handoff 14` posted the full SPEC 8 summary as `agt-team-lead[bot]`,
   @mentioning the owner; a re-run printed `(already)` and posted nothing.
 - `agt escalate 13 ... --test 4` posted the structured comment and added `needs-owner`.
-- Phase 7 "done when" met: the owner received a complete handoff on a scratch PR.
+- Phase 7 "done when" met: the owner received a complete handoff on a scratch PR, and both
+  banners and the GitHub @mention notifications. #14 was closed unmerged (branch deleted) and
+  #13 closed.
 - Still VERIFY, moved to phase 6 PR 5 (the watcher wakes a headless lead): the banner from
   a headless session. Both commands here ran from a Claude Code session's shell.
 
