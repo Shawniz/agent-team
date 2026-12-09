@@ -116,6 +116,16 @@ def test_only_ready_issues_are_launched(api, gh, repo, capsys):
     assert [r["route"] for r in api.requests] == [ISSUE]
 
 
+@pytest.mark.parametrize("mode", [None, "resume", "pr-feedback"])
+def test_an_issue_waiting_on_the_owner_is_not_launched(api, gh, repo, capsys, mode):
+    api.on(ISSUE, issue("ready", "needs-owner", "in-progress:eng-1"))
+    starter = Starter()
+    assert run(gh, starter, mode=mode) == 1
+    assert "#7 is waiting on the owner (needs-owner)" in capsys.readouterr().out
+    assert starter.calls == [] and entries() == []
+    assert [r["route"] for r in api.requests] == [ISSUE]
+
+
 def test_a_refused_claim_starts_nothing(api, gh, repo, capsys):
     api.on(ISSUE, issue("ready", "in-progress:eng-9"), issue("ready", "in-progress:eng-9"))
     starter = Starter()
@@ -287,6 +297,17 @@ def test_reviewer_refused_while_paused_or_for_a_closed_pr(api, gh, repo, capsys)
     assert "is closed" in capsys.readouterr().out
     pause.run("o/r", pause=True)
     assert review(gh, Starter()) == 1
+
+
+def test_a_pr_waiting_on_the_owner_gets_no_reviewer(api, gh, repo, capsys):
+    api.on(
+        PR,
+        Reply(body={"state": "open", "head": {"sha": "a" * 40}, "labels": labels("needs-owner")}),
+    )
+    starter = Starter()
+    assert review(gh, starter) == 1
+    assert "#12 is waiting on the owner (needs-owner)" in capsys.readouterr().out
+    assert starter.calls == [] and entries() == []
 
 
 def test_liveness_checks_the_program_it_launched():

@@ -16,8 +16,10 @@ background, in Codex's workspace-write sandbox with network (writes outside the 
 and temp folders are refused by the OS). One reviewer per PR at a time; no other limit.
 
 Refused (exit 1, nothing changed) while paused (`agt pause`), at `team.maxEngineers` live
-engineer sessions (default 1), or when the issue's session is already running. Each launch
-is a JSON line in `<state>/launches.log`; the session's output goes to `<state>/sessions/`.
+engineer sessions (default 1), when the issue's session is already running, or while the
+issue (engineer) or PR (reviewer) is labelled `needs-owner`: escalated work waits for the owner.
+Each launch is a JSON line in `<state>/launches.log`; the session's output goes to
+`<state>/sessions/`.
 """
 
 from __future__ import annotations
@@ -152,6 +154,14 @@ def _resume_worktree(branch: str) -> Path:
     return path
 
 
+def waiting_on_owner(item: dict, number: int) -> bool:
+    """True, with the refusal printed, if the issue or PR is escalated to the owner."""
+    if any(lab["name"].lower() == "needs-owner" for lab in item.get("labels", [])):
+        print(f"REFUSED: #{number} is waiting on the owner (needs-owner)")
+        return True
+    return False
+
+
 def engineer(
     gh: github.GitHub,
     repo: str,
@@ -177,6 +187,8 @@ def engineer(
         return 1
     issue = gh.get(f"/repos/{repo}/issues/{number}")
     labels = {lab["name"].lower() for lab in issue["labels"]}
+    if waiting_on_owner(issue, number):
+        return 1
     holders = claim.holders(issue["labels"])
     branch = _existing_branch(number)
 
@@ -234,6 +246,8 @@ def reviewer(
     pr = gh.get(f"/repos/{repo}/pulls/{number}")
     if pr["state"] != "open":
         print(f"REFUSED: #{number} is {pr['state']}")
+        return 1
+    if waiting_on_owner(pr, number):
         return 1
     sha = pr["head"]["sha"]
     main = str(gitutil.main_checkout())
