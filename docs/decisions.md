@@ -13,6 +13,26 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   then delegates the oldest unclaimed `ready` issues as far as the limits allow. Capacity
   only frees on those two events, so nothing waits for an event that never comes.
 
+## Headless sessions; agt guard
+
+- VERIFY (Claude Code 2.1.337): `claude -p "/<skill> <args>" --permission-mode auto` runs a
+  skill headless with its arguments, and auto mode runs its Bash commands without a prompt
+  (scratch skill: 2 turns, 9 s, $0.09, `--output-format json --no-session-persistence
+  --max-budget-usd`). `-p` skips the workspace trust dialog.
+- **`agt guard`**, the fixed rule under auto mode (owner: "I just don't want rm -rf
+  situations"): a PreToolUse hook on Bash. It refuses `rm` with `-r`/`-R`/`--recursive`,
+  `find` with `-delete` or `-exec rm`, and `git clean` unless every target resolves inside
+  the session's root (`AGT_GUARD_ROOT`, set by `agt launch`, else the git top level). Also
+  refused: the root itself (except `git clean`, `find` and globs, which delete its
+  contents), targets with `$`/backticks, `xargs` into a recursive delete, and a delete after
+  a `cd` in the same command. `sudo`/`env` prefixes and `sh -c '...'` are looked through.
+- **Fails closed:** exit 2 refuses; an unreadable payload or command is refused, and guard
+  skips the pin check, since a hook that errors (exit 1) lets the command through.
+- VERIFY live: a headless session with the hook (`--settings`) ran `rm -rf build` inside
+  its folder and was refused `rm -rf <outside folder>`, with the reason passed to Claude;
+  the outside folder survived.
+- Not a sandbox: it reads the command text. Deletes hidden in a script the agent writes and
+  runs are left to auto mode.
 ## agt watch: pull requests (phase 6, second half)
 
 - Open PRs are read in full each poll (one list, plus reviews and check runs per PR); with
@@ -74,6 +94,25 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   the lead never reads half an event while the watcher writes.
 - `done/` is never pruned yet; it grows by one small file per change. Pruning waits until
   its size matters.
+## Phase 7 done: live escalate and handoff on the sandbox
+
+- Scratch issue Shawniz/agent-team-sandbox#13 (filed by the lead bot), PR #14 (engineer bot),
+  approved on its head SHA by the reviewer bot with its `Review of <SHA>:` verdict line;
+  both required checks green.
+- `agt handoff 14` before the review: NOT READY (no approval, no verdict, checks pending),
+  exit 1, nothing posted.
+- **The lead App couldn't comment on a PR with Pull requests: read** (403 "Resource not
+  accessible by integration" on `POST /issues/14/comments`). Its existing PR replies (lead
+  skill sections 4 and 6) had the same gap. Owner's decision: the lead App gets Pull
+  requests: write (SPEC 10, `apps.PERMISSIONS`, `docs/setup.md`). Still can't merge or count
+  as an approval: Contents stays read.
+- After the change, `agt handoff 14` posted the full SPEC 8 summary as `agt-team-lead[bot]`,
+  @mentioning the owner; a re-run printed `(already)` and posted nothing.
+- `agt escalate 13 ... --test 4` posted the structured comment and added `needs-owner`.
+- Phase 7 "done when" met: the owner received a complete handoff on a scratch PR.
+- Still VERIFY, moved to phase 6 PR 5 (the watcher wakes a headless lead): the banner from
+  a headless session. Both commands here ran from a Claude Code session's shell.
+
 ## Phase 7 plan: escalate and handoff
 
 - PRs: (1) `agt escalate`; (2) the handoff summary, gathered and checked; (3) `agt handoff`
@@ -124,8 +163,9 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - Comment first, then label: a failure in between leaves an explained comment, not an
   unexplained label. Re-running posts a second comment (escalations aren't deduplicated).
 - The banner is `osascript display notification`, with the text passed as arguments so it
-  can't run as AppleScript. VERIFY on the sandbox run: the banner shows when agt runs from a
-  headless session (macOS may need notifications allowed for Script Editor).
+  can't run as AppleScript. Verified on the owner's Mac: `osascript` exits 0 but shows nothing
+  until Script Editor may notify (owner step, `docs/setup.md`); after that it shows. VERIFY
+  on the sandbox run: the banner shows when agt runs from a headless session.
 
 ## Per-repo state folder; pause; ETags kept across restarts
 
