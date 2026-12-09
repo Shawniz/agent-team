@@ -57,6 +57,9 @@ class Launches:
             return []
         return [json.loads(line) for line in self.path.read_text().splitlines() if line]
 
+    def is_alive(self, entry: dict) -> bool:
+        return self._alive(entry["pid"], entry.get("program", "claude"))
+
     def live(self, role: str) -> list[dict]:
         return [
             e
@@ -67,6 +70,30 @@ class Launches:
     def record(self, entry: dict) -> None:
         with self.path.open("a") as f:
             f.write(json.dumps(entry) + "\n")
+
+
+def last_message(log: Path) -> Path:
+    return log.with_suffix(".last")
+
+
+def finished(entry: dict) -> bool:
+    """True if the session's log shows it ended by itself, successfully.
+
+    Claude (`--output-format json`) ends its output with a result object; Codex writes its
+    last message to a file only when it completes.
+    """
+    log = Path(entry["log"])
+    if entry.get("program", "claude") == "codex":
+        last = last_message(log)
+        return last.exists() and last.stat().st_size > 0
+    lines = log.read_text().strip().splitlines() if log.exists() else []
+    try:
+        result = json.loads(lines[-1]) if lines else {}
+    except ValueError:
+        return False
+    return (
+        isinstance(result, dict) and result.get("type") == "result" and not result.get("is_error")
+    )
 
 
 def slug(title: str) -> str:
@@ -134,6 +161,7 @@ def engineer(
     start: Callable[..., subprocess.Popen] = subprocess.Popen,
     launches: Launches | None = None,
     identity: Callable[[str, str], apps.Identity] = apps.identity,
+    auto: bool = False,
 ) -> int:
     launches = launches or Launches(repo)
     if state.paused(repo):
@@ -156,11 +184,13 @@ def engineer(
         path = path_for(branch)
         bot = identity("engineer", repo)  # its commits are the engineer bot's
         job = {"role": "engineer", "number": number, "mode": mode, "name": name, "branch": branch}
+        job["auto"] = auto  # restarted by the watcher, not asked for
         prompt = f"/work-issue {number}{' ' + mode if mode else ''}\n\n"
         prompt += f"You are engineer {name}: your claim label is in-progress:{name}."
-        cmd = session.claude_command(prompt, name=f"agt {name} #{number}")
+        claude = session.claude_command(prompt, name=f"agt {name} #{number}")
         what = f"{name} on {mode} of #{number}" if mode else f"{name} on #{number}"
-        return _start(repo, Session(job, cmd, path, (bot.login, bot.email), what), start, launches)
+        author = (bot.login, bot.email)
+        return _start(repo, Session(job, lambda log: claude, path, author, what), start, launches)
 
     if mode is not None:
         if len(holders) != 1:
@@ -192,6 +222,7 @@ def reviewer(
     *,
     start: Callable[..., subprocess.Popen] = subprocess.Popen,
     launches: Launches | None = None,
+    auto: bool = False,
 ) -> int:
     launches = launches or Launches(repo)
     if state.paused(repo):
@@ -212,8 +243,11 @@ def reviewer(
         gitutil.git("-C", str(path), "checkout", "-q", "--detach", sha)
     else:
         gitutil.git("-C", main, "worktree", "add", "-q", "--detach", str(path), sha)
-    job = {"role": "reviewer", "number": number, "sha": sha, "program": "codex"}
-    cmd = session.codex_command(f"$review-pr {number}", cwd=path)
+    job = {"role": "reviewer", "number": number, "sha": sha, "program": "codex", "auto": auto}
+
+    def cmd(log: Path) -> list[str]:
+        return session.codex_command(f"$review-pr {number}", cwd=path, last=last_message(log))
+
     return _start(
         repo, Session(job, cmd, path, None, f"on #{number} at {sha[:7]}"), start, launches
     )
@@ -224,7 +258,7 @@ class Session:
     """One session to start: its log entry, command, folder, git author and description."""
 
     job: dict
-    cmd: list[str]
+    cmd: Callable[[Path], list[str]]  # given the session's log file
     path: Path
     author: tuple[str, str] | None
     what: str
@@ -244,7 +278,7 @@ def _start(
     )
     with log.open("w") as out:  # the session writes to its own copy
         proc = start(
-            s.cmd,
+            s.cmd(log),
             cwd=path,
             env=env,
             stdout=out,

@@ -86,7 +86,8 @@ def test_environment_needs_gh(tmp_path):
 
 
 def test_codex_command_runs_in_the_workspace_sandbox_with_network(tmp_path):
-    cmd = session.codex_command("$review-pr 12", cwd=tmp_path)
+    cmd = session.codex_command("$review-pr 12", cwd=tmp_path, last=tmp_path / "x.last")
+    assert cmd[cmd.index("--output-last-message") + 1] == str(tmp_path / "x.last")
     assert cmd[:2] == ["codex", "exec"]
     assert cmd[cmd.index("--sandbox") + 1] == "workspace-write"
     assert "sandbox_workspace_write.network_access=true" in cmd

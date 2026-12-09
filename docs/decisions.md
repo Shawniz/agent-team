@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Sessions that died mid-work are restarted
+
+- "Died mid-work": for the latest launch of an issue or PR, the process is gone, its log has
+  no successful end, and (engineer) its worktree still exists. A process that's gone isn't
+  enough: work-issue ends on purpose when it asks the lead a question, leaving its worktree
+  and claim. Claude's `--output-format json` ends with `{"type": "result", ...,
+  "is_error": false}` (checked on a real run); Codex now writes its last message to
+  `<log>.last` (`--output-last-message`), which exists only once it completes.
+- `agt watch` checks after every poll, so after a sleep or reboot too: an engineer is
+  resumed (`agt launch engineer <N> resume`), a reviewer restarted. Restarts are marked
+  `auto` in `launches.log`; after 2 in a row, or a restart that is refused or fails, a
+  `session-died` event goes to the lead (new lead skill section 10), once per launch, and
+  the watcher stops trying. A GitHub error (no network yet after waking) is retried next
+  poll instead. Nothing is restarted while paused.
+- VERIFY still open: whether Codex writes `--output-last-message` when a run fails. If it
+  does, a failed review counts as finished and isn't restarted; the PR then still lacks a
+  review, which the lead sees.
+
 ## agt launch reviewer (Codex)
 
 - VERIFY (codex-cli 0.172.0): `codex exec --sandbox workspace-write -c

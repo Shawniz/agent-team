@@ -36,11 +36,16 @@ class Queue:
         self._done.mkdir(parents=True, exist_ok=True)
         self._clock = clock
 
+    def seen(self, key: str) -> bool:
+        """True if `key` was queued before (pending or done)."""
+        name = f"{event_id(key)}.json"
+        return (self.dir / name).exists() or (self._done / name).exists()
+
     def add(self, kind: str, key: str, number: int, data: dict | None = None) -> bool:
         """Queue a change; False if its key was queued before (pending or done)."""
         eid = event_id(key)
         name = f"{eid}.json"
-        if (self.dir / name).exists() or (self._done / name).exists():
+        if self.seen(key):
             return False
         at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self._clock()))
         event = {
