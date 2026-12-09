@@ -18,6 +18,7 @@ from agt.errors import AgtError
 # name -> (module, one-line help)
 COMMANDS: dict[str, tuple[str, str]] = {
     "as": ("agt.as_role", "run a command as a role's bot (lead, engineer, reviewer)"),
+    "ask-lead": ("agt.ask_lead", "post an engineer's comment for the lead (wakes the lead)"),
     "claim": ("agt.claim", "claim an issue for an engineer (the in-progress:<engineer> label)"),
     "doctor": ("agt.doctor", "report what's missing or misconfigured for a project"),
     "events": ("agt.events", "list the watcher's pending events for the lead, or ack them"),

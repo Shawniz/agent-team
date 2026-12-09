@@ -139,6 +139,7 @@ Port everything in `tools/legacy/` with the same behaviour and exit codes. The l
 | `agt claim <issue> <engineer>` / `agt release <issue>` | The claim lock (7.2) |
 | `agt launch engineer <issue>` / `agt launch reviewer <pr>` | The launcher (7.3) |
 | `agt pause` / `agt resume` | Stop / allow new launches (a flag file; `watch` and `launch` respect it) |
+| `agt ask-lead <issue-or-pr> --body-file F` | Post an engineer's comment for the lead, starting with the marker `agt watch` wakes the lead for (7.1) |
 | `agt escalate <issue-or-pr> --decision ... --options ... --recommend ...` | Add `needs-owner` and a structured comment; print a terminal notice if interactive |
 | `agt handoff <pr>` | Post the merge-ready summary (section 8) and notify the owner |
 | `agt install` | Link `team/skills/*` into the user's Claude and Codex skill folders (**VERIFY** current folders) and install `wt.sh` sourcing instructions |

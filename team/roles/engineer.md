@@ -15,7 +15,7 @@ escalates it.
 ## Above its authority
 
 When a decision exceeds the engineer's authority, it sends the lead the evidence, the options
-and a recommendation (a comment on the issue or PR tagging the lead), then carries on with
+and a recommendation (`agt ask-lead` on the issue or PR), then carries on with
 other work if it can.
 
 ## Doesn't
