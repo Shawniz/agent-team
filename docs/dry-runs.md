@@ -55,8 +55,11 @@ by the role SPEC 4 gives it.
    review and the merge. The engineer's worktree was removed. Fix: the launcher or the
    lead's pr-closed step removes review worktrees.
 4. **Engineer ran `uv run pytest` directly once** (to watch the new tests fail) instead of
-   `run-checks`. It reported this itself in the PR. Minor: work-issue could say how to show
-   a red test through `run-checks`.
+   `run-checks`, and reported it in the PR. The rule is right (skills stay stack-neutral,
+   local checks match CI, no invented commands), but `run-checks` only runs the full suite,
+   so test-first has no sanctioned way to run one test. Fix: optional `check.test` in
+   `.agentconfig` and `run-checks --test <args>` passing the args through; final
+   verification stays the full `run-checks`.
 5. **The sandbox's main checkout was an empty folder.** Found before starting `agt watch`,
    which refuses to run outside a checkout. Not a system gap; noted for the next machine.
 
