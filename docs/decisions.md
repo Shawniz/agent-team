@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Phase 6 done: the watcher catches up after a sleep; a claim stops a double pickup
+
+Live on the sandbox, with `agt watch --no-lead` (no paid sessions):
+- **Simulated sleep:** the running watcher was frozen with SIGSTOP (as a sleeping laptop
+  freezes it). Meanwhile: a `needs-triage` issue (#15), an engineer `**To the lead**`
+  comment (#16), a scratch PR (#17) with its checks finished and a reviewer-bot review.
+  After SIGCONT the first poll queued each change once (`needs-triage` #15, `to-lead` #16,
+  `review` #17, `checks-done` #17); no `review-needed`, rightly, since its head was
+  reviewed. The next poll added nothing.
+- **Restart:** with the watcher stopped, #15 moved to `needs-owner` and the owner answered,
+  and PR #17 was closed. A fresh watcher queued `owner-answered` #15 and `pr-closed` #17
+  from its saved cursor; a second run, nothing.
+- **Double pickup:** 5 rounds of two concurrent `agt claim` on #16: one claim each time.
+  `agt launch engineer 16` with the issue `ready` but held by another engineer was refused
+  (exit 1) before anything started; `launches.log` stayed empty.
+- Scratch issues #15 #16 and PR #17 closed, branch deleted.
+- Still to run with agent sessions (phase 8's dry runs): the lead, engineers and reviewer
+  themselves. They need release 0.1.2 installed and `agt install` (skills).
+
 ## Sessions that died mid-work are restarted
 
 - "Died mid-work": for the latest launch of an issue or PR, the process is gone, its log has
