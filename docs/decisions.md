@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Protected paths: one rule for who approves
+
+Dry run 2, gap 6 (`docs/dry-runs.md`): `agt protected` and the `.agentconfig` template said a
+protected path "needs the lead's approval", while `team/roles/lead.md` sends migrations to the
+owner. The lead followed the first and approved a migration in triage.
+- The rule lives in `team/roles/` only: a protected path makes the work non-routine, so its
+  plan goes to the lead, who approves it or escalates it by the escalation tests. The tool
+  docstring and the template now point there instead of naming an approver.
+- The issue is not where plans are approved. draft-issue never records an approval; work-issue
+  sends the plan even if the issue claims one.
+- Projects keep their own `.agentconfig` (`agt setup` leaves it as is), so the sandbox's copy
+  still has the old comment until edited there.
+
 ## Phase 6 done: the watcher catches up after a sleep; a claim stops a double pickup
 
 Live on the sandbox, with `agt watch --no-lead` (no paid sessions):
