@@ -27,8 +27,19 @@ exec agt as {role} -- {gh} "$@"
 """
 
 
-def environment(base: dict[str, str], *, role: str, root: Path, state: Path) -> dict[str, str]:
-    """`base` without the owner's GitHub access, gh acting as `role`, the guard's root set."""
+def environment(
+    base: dict[str, str],
+    *,
+    role: str,
+    root: Path,
+    state: Path,
+    author: tuple[str, str] | None = None,
+) -> dict[str, str]:
+    """`base` without the owner's GitHub access, gh acting as `role`, the guard's root set.
+
+    Inherited git author/committer settings are dropped (a launch run under `agt as lead`
+    would pass on the lead's); with `author` (login, email) commits are the role's bot's.
+    """
     gh = shutil.which("gh", path=base.get("PATH"))
     if gh is None:
         raise AgtError("gh not found on PATH: sessions need the GitHub CLI")
@@ -36,7 +47,14 @@ def environment(base: dict[str, str], *, role: str, root: Path, state: Path) -> 
     standin.mkdir(parents=True, exist_ok=True)
     (standin / "gh").write_text(GH_STANDIN.format(role=role, gh=gh))
     (standin / "gh").chmod(0o755)
-    env = {k: v for k, v in base.items() if k not in PERSONAL}
+    env = {
+        k: v
+        for k, v in base.items()
+        if k not in PERSONAL and not k.startswith(("GIT_AUTHOR_", "GIT_COMMITTER_"))
+    }
+    if author:
+        for who in ("AUTHOR", "COMMITTER"):
+            env[f"GIT_{who}_NAME"], env[f"GIT_{who}_EMAIL"] = author
     env["PATH"] = f"{standin}:{base.get('PATH', '')}"
     empty = state / "gh-none"
     empty.mkdir(parents=True, exist_ok=True)

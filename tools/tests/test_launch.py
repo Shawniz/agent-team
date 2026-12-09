@@ -1,0 +1,184 @@
+"""agt launch engineer: claim, worktree, headless work-issue session (SPEC 7.3, 7.4)."""
+
+import json
+import os
+
+import pytest
+from fakeapi import Reply
+
+from agt import apps, claim, github, launch, pause
+from agt.errors import AgtError
+
+ISSUE = "GET /repos/o/r/issues/7"
+
+
+@pytest.fixture(autouse=True)
+def setup(tmp_path, monkeypatch, fake_gh):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setattr(claim, "SETTLE", 0)
+    fake_gh("exit 0\n")
+
+
+@pytest.fixture
+def gh(api):
+    return github.GitHub("t", api_url=api.url, sleep=lambda s: None)
+
+
+class Starter:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, cmd, **kwargs):
+        self.calls.append({"cmd": cmd, **kwargs})
+        return type("Proc", (), {"pid": 4242})()
+
+
+def labels(*names):
+    return [{"name": n} for n in names]
+
+
+def issue(*names, title="Fix the login page"):
+    return Reply(body={"title": title, "labels": labels(*names), "state": "open"})
+
+
+BOT = apps.Identity(
+    token="x", login="agt-engineer[bot]", email="2+agt-engineer[bot]@x", expires_at=""
+)
+
+
+def run(gh, starter, mode=None, live=()):
+    launches = launch.Launches("o/r", alive=lambda pid: pid in live)
+    return launch.engineer(
+        gh, "o/r", 7, mode, start=starter, launches=launches, identity=lambda role, repo: BOT
+    )
+
+
+def entries():
+    return launch.Launches("o/r").entries()
+
+
+def test_new_work_claims_makes_a_worktree_and_starts_work_issue(api, gh, repo, capsys):
+    api.on(ISSUE, issue("ready"), issue("ready"), issue("ready", "in-progress:eng-1"))
+    api.on("POST /repos/o/r/labels", Reply(201, {}))
+    api.on("POST /repos/o/r/issues/7/labels", Reply(body=labels("ready", "in-progress:eng-1")))
+    starter = Starter()
+    assert run(gh, starter) == 0
+    wt = repo.root / "proj-issue-7-fix-the-login-page"
+    assert repo.git("branch", "--show-current", cwd=wt) == "issue-7-fix-the-login-page"
+    (call,) = starter.calls
+    assert call["cmd"][:3] == [
+        "claude",
+        "-p",
+        "/work-issue 7\n\nYou are engineer eng-1: your claim label is in-progress:eng-1.",
+    ]
+    assert call["cwd"] == wt
+    assert call["start_new_session"] is True
+    assert call["env"]["AGT_GUARD_ROOT"] == str(wt)
+    assert "bin-engineer" in call["env"]["PATH"].split(os.pathsep)[0]
+    assert call["env"]["GIT_AUTHOR_NAME"] == call["env"]["GIT_COMMITTER_NAME"] == BOT.login
+    (entry,) = entries()
+    assert (entry["role"], entry["number"], entry["name"], entry["pid"]) == (
+        "engineer",
+        7,
+        "eng-1",
+        4242,
+    )
+    assert entry["worktree"] == str(wt)
+    assert "LAUNCHED: engineer eng-1 on #7" in capsys.readouterr().out
+
+
+def test_paused_refuses_before_touching_anything(api, gh, repo, capsys):
+    pause.run("o/r", pause=True)
+    capsys.readouterr()
+    assert run(gh, Starter()) == 1
+    assert capsys.readouterr().out.startswith("REFUSED: o/r is paused")
+    assert api.requests == []
+
+
+def test_limit_counts_live_engineer_sessions(api, gh, repo, capsys):
+    launch.Launches("o/r").record({"role": "engineer", "number": 5, "name": "eng-1", "pid": 11})
+    starter = Starter()
+    assert run(gh, starter, live={11}) == 1
+    assert "team.maxEngineers is 1" in capsys.readouterr().out
+    assert starter.calls == [] and api.requests == []
+
+
+def test_a_running_session_for_the_issue_refuses(api, gh, repo, capsys):
+    launch.Launches("o/r").record({"role": "engineer", "number": 7, "name": "eng-1", "pid": 11})
+    assert run(gh, Starter(), mode="resume", live={11}) == 1
+    assert "already running" in capsys.readouterr().out
+
+
+def test_only_ready_issues_are_launched(api, gh, repo, capsys):
+    api.on(ISSUE, issue("needs-info"))
+    assert run(gh, Starter()) == 1
+    assert "not labelled ready" in capsys.readouterr().out
+    assert [r["route"] for r in api.requests] == [ISSUE]
+
+
+def test_a_refused_claim_starts_nothing(api, gh, repo, capsys):
+    api.on(ISSUE, issue("ready", "in-progress:eng-9"), issue("ready", "in-progress:eng-9"))
+    starter = Starter()
+    assert run(gh, starter) == 1
+    assert "already claimed by eng-9" in capsys.readouterr().out
+    assert starter.calls == [] and entries() == []
+
+
+def push_branch(repo, branch):
+    wt = repo.add_worktree(branch)
+    repo.commit("work.txt", "wip\n", cwd=wt)
+    repo.git("push", "-q", "origin", branch, cwd=wt)
+    repo.git("worktree", "remove", str(wt))
+    repo.git("branch", "-q", "-D", branch)
+
+
+def test_resume_restarts_the_claimed_engineer_in_its_branch(api, gh, repo):
+    push_branch(repo, "issue-7-fix")
+    api.on(ISSUE, issue("ready", "in-progress:eng-2"))
+    starter = Starter()
+    assert run(gh, starter, mode="resume") == 0
+    wt = repo.root / "proj-issue-7-fix"
+    assert (wt / "work.txt").read_text() == "wip\n"
+    assert starter.calls[0]["cmd"][2].startswith("/work-issue 7 resume\n\nYou are engineer eng-2")
+    assert entries()[0]["mode"] == "resume"
+
+
+def test_resume_reuses_an_existing_worktree(api, gh, repo):
+    wt = repo.add_worktree("issue-7-fix")
+    api.on(ISSUE, issue("in-progress:eng-1"))
+    starter = Starter()
+    assert run(gh, starter, mode="pr-feedback") == 0
+    assert starter.calls[0]["cwd"] == wt
+
+
+def test_resume_needs_exactly_one_claim(api, gh, repo, capsys):
+    api.on(ISSUE, issue("ready"))
+    assert run(gh, Starter(), mode="resume") == 1
+    assert "no single claim" in capsys.readouterr().out
+
+
+def test_feedback_without_a_branch_is_an_error(api, gh, repo):
+    api.on(ISSUE, issue("in-progress:eng-1"))
+    with pytest.raises(AgtError, match="no issue-7-\\* branch"):
+        run(gh, Starter(), mode="pr-feedback")
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [("Fix the login page", "fix-the-login-page"), ("!!!", "work"), ("a" * 60, "a" * 40)],
+)
+def test_slug(title, expected):
+    assert launch.slug(title) == expected
+
+
+def test_alive_needs_a_running_claude_process():
+    assert not launch.alive(os.getpid())  # running, but not claude
+    assert not launch.alive(2**22 + 12345)  # no such process
+
+
+def test_log_is_one_json_object_per_line(repo):
+    log = launch.Launches("o/r")
+    log.record({"role": "engineer", "number": 1, "name": "eng-1", "pid": 1})
+    log.record({"role": "engineer", "number": 2, "name": "eng-2", "pid": 2})
+    lines = log.path.read_text().splitlines()
+    assert [json.loads(line)["number"] for line in lines] == [1, 2]
