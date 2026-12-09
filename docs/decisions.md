@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## A launch refused for a running session is queued
+
+Dry run 2, gap 9 (`docs/dry-runs.md`): the lead's `agt launch engineer 22 pr-feedback` was
+refused because the previous engineer session was still waiting on CI. When it exited,
+nothing retried, and the run stalled with a blocking review and nobody on it.
+- Only that refusal is queued (`<state>/waiting.json`, latest request per issue or PR wins):
+  the others (paused, `needs-owner`, not ready, limits) are decisions or have their own
+  pickup.
+- The watcher's reviver starts a queued launch once no session for its issue or PR is live.
+  A refusal or failure then goes to the lead as `session-died` with the reason, so the lead
+  skill needs no new section; a GitHub error keeps it queued for the next poll.
+
 ## Escalated work waits for the owner
 
 Dry run 2, gap 7 (`docs/dry-runs.md`): the lead noticed the migration met escalation test 1

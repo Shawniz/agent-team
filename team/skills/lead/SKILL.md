@@ -13,7 +13,7 @@ Decision rights and the escalation tests are in the lead role (`team/roles/lead.
 
 **Identity:** run every GitHub write as `agt as lead -- <command>`, `agt` commands that write to GitHub included. `agt launch` starts each session under that role's own identity.
 
-**Pause and limits:** `agt launch` refuses while the team is paused (`agt pause`) or at `team.maxEngineers`; filing stops at `team.maxIssuesPerDay` (draft-issue). A refusal is not an error: leave the item; it is picked up when capacity frees (section 9). Never work around a refusal.
+**Pause and limits:** `agt launch` refuses while the team is paused (`agt pause`) or at `team.maxEngineers`; filing stops at `team.maxIssuesPerDay` (draft-issue). A refusal is not an error: leave the item; it is picked up when capacity frees (section 9), and a launch refused because that issue's or PR's session is still running is started by `agt watch` when the session ends. Never work around a refusal.
 
 ## 1. Gather the work
 

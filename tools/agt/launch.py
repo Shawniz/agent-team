@@ -18,6 +18,8 @@ and temp folders are refused by the OS). One reviewer per PR at a time; no other
 Refused (exit 1, nothing changed) while paused (`agt pause`), at `team.maxEngineers` live
 engineer sessions (default 1), when the issue's session is already running, or while the
 issue (engineer) or PR (reviewer) is labelled `needs-owner`: escalated work waits for the owner.
+A launch refused only because the issue's or PR's session is still running is kept in
+`<state>/waiting.json`; `agt watch` starts it once that session ends (agt.revive).
 Each launch is a JSON line in `<state>/launches.log`; the session's output goes to
 `<state>/sessions/`.
 """
@@ -39,6 +41,32 @@ from agt.errors import AgtError
 
 MODES = ("resume", "pr-feedback")
 LOG = "launches.log"
+WAITING = "waiting.json"
+
+
+def _waiting_file(repo: str) -> Path:
+    return state.repo_dir(repo) / WAITING
+
+
+def waiting(repo: str) -> list[dict]:
+    """Launches waiting for a running session of the same issue or PR to end."""
+    path = _waiting_file(repo)
+    return json.loads(path.read_text()) if path.exists() else []
+
+
+def _save_waiting(repo: str, items: list[dict]) -> None:
+    _waiting_file(repo).write_text(json.dumps(items))
+
+
+def wait_for(repo: str, role: str, number: int, mode: str | None) -> None:
+    """Keep a refused launch until its issue's or PR's session ends; the latest wins."""
+    items = [w for w in waiting(repo) if (w["role"], w["number"]) != (role, number)]
+    _save_waiting(repo, [*items, {"role": role, "number": number, "mode": mode}])
+
+
+def stop_waiting(repo: str, role: str, number: int) -> None:
+    items = waiting(repo)
+    _save_waiting(repo, [w for w in items if (w["role"], w["number"]) != (role, number)])
 
 
 def alive(pid: int, program: str = "claude") -> bool:
@@ -179,7 +207,11 @@ def engineer(
         return 1
     live = launches.live("engineer")
     if any(e["number"] == number for e in live):
-        print(f"REFUSED: an engineer session for #{number} is already running")
+        wait_for(repo, "engineer", number, mode)
+        print(
+            f"REFUSED: an engineer session for #{number} is already running; "
+            "agt watch starts it when that session ends"
+        )
         return 1
     limit = int(config.cfg("team.maxEngineers", "1"))
     if len(live) >= limit:
@@ -241,7 +273,11 @@ def reviewer(
         print(f"REFUSED: {repo} is paused (`agt resume` to allow launches)")
         return 1
     if any(e["number"] == number for e in launches.live("reviewer")):
-        print(f"REFUSED: a reviewer session for #{number} is already running")
+        wait_for(repo, "reviewer", number, None)
+        print(
+            f"REFUSED: a reviewer session for #{number} is already running; "
+            "agt watch starts it when that session ends"
+        )
         return 1
     pr = gh.get(f"/repos/{repo}/pulls/{number}")
     if pr["state"] != "open":

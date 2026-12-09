@@ -109,6 +109,21 @@ def test_a_running_session_for_the_issue_refuses(api, gh, repo, capsys):
     assert "already running" in capsys.readouterr().out
 
 
+def test_a_launch_refused_for_a_running_session_waits_for_it(api, gh, repo, capsys):
+    launch.Launches("o/r").record({"role": "engineer", "number": 7, "name": "eng-1", "pid": 11})
+    assert run(gh, Starter(), mode="pr-feedback", live={11}) == 1
+    assert "agt watch starts it when that session ends" in capsys.readouterr().out
+    assert launch.waiting("o/r") == [{"role": "engineer", "number": 7, "mode": "pr-feedback"}]
+    launch.wait_for("o/r", "engineer", 7, "resume")  # the latest request wins
+    assert launch.waiting("o/r") == [{"role": "engineer", "number": 7, "mode": "resume"}]
+
+
+def test_a_reviewer_refused_for_a_running_review_waits_for_it(api, gh, repo):
+    launch.Launches("o/r").record({"role": "reviewer", "number": 12, "pid": 11, "program": "codex"})
+    assert review(gh, Starter(), live={11}) == 1
+    assert launch.waiting("o/r") == [{"role": "reviewer", "number": 12, "mode": None}]
+
+
 def test_only_ready_issues_are_launched(api, gh, repo, capsys):
     api.on(ISSUE, issue("needs-info"))
     assert run(gh, Starter()) == 1
