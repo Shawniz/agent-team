@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Escalated work waits for the owner
+
+Dry run 2, gap 7 (`docs/dry-runs.md`): the lead noticed the migration met escalation test 1
+after the build had started, and routed it to the handoff instead of escalating. The owner
+would have been asked only after the design was spent, with nothing tracking the question.
+- The lead escalates a decision that meets a test as soon as it is open, on the item the work
+  waits on (the issue until a PR exists, then the PR). The handoff's `--owner-decision` only
+  restates an answered escalation.
+- The hold is mechanical (handbook: deterministic over prose): `agt launch` refuses an
+  engineer for an issue, and a reviewer for a PR, labelled `needs-owner`.
+- On the owner's answer the lead removes `needs-owner` if the owner only commented, then
+  resumes. The removal makes the watcher send a second `owner-answered`; the lead finds it
+  already applied. Accepted rather than adding state to the watcher.
+
 ## Protected paths: one rule for who approves
 
 Dry run 2, gap 6 (`docs/dry-runs.md`): `agt protected` and the `.agentconfig` template said a

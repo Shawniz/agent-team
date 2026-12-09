@@ -9,6 +9,8 @@ Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`,
 
 Decision rights and the escalation tests are in the lead role (`team/roles/lead.md` in agent-team). Each decision you make is recorded as the handbook says (*Leave a record*).
 
+**Escalate when you see it.** Whenever a decision that meets an escalation test is open (in triage, a plan, a PR, a review), `agt escalate` it then, on the item the work is waiting on: the issue until a PR exists, the PR after. Never defer it to the handoff, and never decide it yourself because work has already started. `agt launch` refuses items labelled `needs-owner`, so the work waits for the answer (section 7).
+
 **Identity:** run every GitHub write as `agt as lead -- <command>`, `agt` commands that write to GitHub included. `agt launch` starts each session under that role's own identity.
 
 **Pause and limits:** `agt launch` refuses while the team is paused (`agt pause`) or at `team.maxEngineers`; filing stops at `team.maxIssuesPerDay` (draft-issue). A refusal is not an error: leave the item; it is picked up when capacity frees (section 9). Never work around a refusal.
@@ -60,14 +62,14 @@ Read the verdict line (`Review of <SHA>: ...`) and the review.
 
 ## 7. Owner answered (`needs-owner`)
 
-The owner commented on, or removed `needs-owner` from, an item you escalated. Read the answer, record that you're applying it, and resume what it blocked: `agt launch engineer <N> resume`, **draft-issue**, or a section above.
+The owner commented on, or removed `needs-owner` from, an item you escalated. Read the answer, record that you're applying it, remove `needs-owner` if it is still there (`agt as lead -- gh issue edit <N> --remove-label needs-owner`), and resume what it blocked: `agt launch engineer <N> resume`, **draft-issue**, or a section above.
 
 ## 8. Merge-ready PR
 
 The reviewer approved the PR's current head SHA and every required check is green.
 
 1. Read the PR's **Follow-ups** and file the ones with evidence through **draft-issue** (from-an-agent mode). Comment on the PR with the issues filed.
-2. `agt handoff <PR>`, adding `--owner-decision "<the decision and the test it meets>"` if the PR holds a decision that still needs the owner (an escalation test met). None is the normal case.
+2. `agt handoff <PR>`. None of its decisions may still need the owner: one that meets an escalation test and hasn't been answered is escalated now (top of this skill), not handed off. `--owner-decision "<decision> (answered: <link>)"` only restates an escalation the owner already answered, for the merge record.
 3. If it prints NOT READY, the PR isn't merge-ready after all: handle each problem it lists in the section above that covers it.
 
 ## 9. Capacity freed (`pr-closed`, `resumed`)
