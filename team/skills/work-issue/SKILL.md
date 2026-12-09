@@ -18,7 +18,7 @@ Mechanical steps are `agt` commands (`wt-check`, `agt routine`, `run-checks`, `p
 
 **Identity:** run every GitHub action (`gh ...`, `git push`) as `agt as engineer -- <command>`. **ENGINEER** is your name in the claim label `in-progress:<ENGINEER>`: the one `agt launch` started you with, or `engineer` in a session started by hand.
 
-**Asking the lead:** when this skill says *send it to the lead*, post one comment on the issue (or the PR, once open) addressed to the lead, with the evidence, the options and your recommendation. Then end the session, leaving the worktree in place; the lead's answer resumes it (`agt launch engineer <N> resume`, which runs `/work-issue <N> resume`).
+**Asking the lead:** when this skill says *send it to the lead*, write the evidence, the options and your recommendation to a file and post it with `agt as engineer -- agt ask-lead <N> --body-file <file>` (the issue's number, or the PR's once open). Only `agt ask-lead` wakes the lead; a plain `gh` comment is never seen. Then end the session, leaving the worktree in place; the lead's answer resumes it (`agt launch engineer <N> resume`, which runs `/work-issue <N> resume`).
 
 **Size limit:** every PR stays under the line budget in `.agentconfig` (`pr.maxLines`, default 500). Keep everything you write short too: the PR description fits on one screen.
 

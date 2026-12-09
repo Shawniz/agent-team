@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Engineers ask the lead through agt ask-lead
+
+Dry run 2 re-run, gap 11 (`docs/dry-runs.md`): the watcher wakes the lead only for an
+engineer comment starting with `**To the lead**` (phase 6 decision), but work-issue only said
+"a comment addressed to the lead". The engineer posted its plan as `**Plan for lead
+approval**`, the lead never woke, and the run stalled.
+- The marker is a mechanic, so it lives in `agt` (handbook: deterministic over prose; skills
+  call agt commands). `agt ask-lead` posts the comment with the marker, taken from
+  `agt.watch.TO_LEAD` so the two can't drift; work-issue and the engineer role call it.
+
 ## A launch refused for a running session is queued
 
 Dry run 2, gap 9 (`docs/dry-runs.md`): the lead's `agt launch engineer 22 pr-feedback` was
