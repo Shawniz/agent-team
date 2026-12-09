@@ -11,7 +11,7 @@ Decision rights and the escalation tests are in the lead role (`team/roles/lead.
 
 **Identity:** run every GitHub write as `agt as lead -- <command>`, `agt` commands that write to GitHub included. `agt launch` starts each session under that role's own identity.
 
-**Pause and limits:** `agt launch` refuses while the team is paused (`agt pause`) or at `team.maxEngineers`; filing stops at `team.maxIssuesPerDay` (draft-issue). A refusal is not an error: leave the item, it comes back with the next event. Never work around a refusal.
+**Pause and limits:** `agt launch` refuses while the team is paused (`agt pause`) or at `team.maxEngineers`; filing stops at `team.maxIssuesPerDay` (draft-issue). A refusal is not an error: leave the item; it is picked up when capacity frees (section 9). Never work around a refusal.
 
 ## 1. Gather the work
 
@@ -20,7 +20,7 @@ Run from the project's main checkout.
 - **Woken by `agt watch`:** the events that woke you are your work list, oldest first.
 - **Started by hand:** build the list from GitHub: `gh issue list --label needs-triage`, `gh issue list --label ready` (unclaimed ones have no `in-progress:*` label), `gh issue list --label needs-owner`, `gh pr list` with each PR's head SHA, reviews and required checks.
 
-Handle each item with the matching section below, then end with the summary (section 9).
+Handle each item with the matching section below, then end with the summary (section 10).
 
 ## 2. New issue (`needs-triage`)
 
@@ -70,8 +70,13 @@ The reviewer approved the PR's current head SHA and every required check is gree
 2. `agt handoff <PR>`, adding `--owner-decision "<the decision and the test it meets>"` if the PR holds a decision that still needs the owner (an escalation test met). None is the normal case.
 3. If it prints NOT READY, the PR isn't merge-ready after all: handle each problem it lists in the section above that covers it.
 
-When the PR is merged or closed, `agt release <N>` frees the issue's claim.
+## 9. Capacity freed (`pr-closed`, `resumed`)
 
-## 9. Summary
+A PR was merged or closed, or the owner ran `agt resume` after a pause.
+
+1. **PR merged or closed:** `agt release <N>` for the issue it closes (its `Closes #N`), freeing the claim. A PR closed unmerged: decide whether the issue goes back to an engineer (section 3) or needs the issue changed (**draft-issue**); record which.
+2. List the ready issues without a claim (`gh issue list --label ready`, those with no `in-progress:*` label) and delegate the oldest (section 3), as far as the limits allow.
+
+## 10. Summary
 
 End with one line per item handled: the item, what you did, and anything now waiting (on an engineer, the reviewer or the owner). Items left because of a pause or a limit are listed as such.

@@ -4,14 +4,16 @@
     agt resume [--repo owner/name]    allow launches again
 
 The flag is a file in the repo's state folder (agt.state); `agt watch` and `agt launch`
-check it. The repo defaults to the origin remote's.
+check it. Resuming queues a `resumed` event, so the lead picks up work it skipped while
+paused. The repo defaults to the origin remote's.
 """
 
 from __future__ import annotations
 
 import argparse
+import time
 
-from agt import gitutil, state
+from agt import events, gitutil, state
 
 
 def run(repo: str, pause: bool) -> int:
@@ -24,6 +26,8 @@ def run(repo: str, pause: bool) -> int:
             print(f"PAUSED: {repo}: no new launches until `agt resume`")
     elif flag.exists():
         flag.unlink()
+        # Work skipped while paused is picked up when the lead handles this event.
+        events.Queue(repo).add("resumed", f"resumed:{time.time_ns()}", 0)
         print(f"RESUMED: {repo}: launches allowed")
     else:
         print(f"RESUMED: {repo} (was not paused)")

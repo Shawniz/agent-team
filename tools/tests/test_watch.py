@@ -351,3 +351,16 @@ def test_a_cursor_saved_before_pr_events_starts_reviews_from_now(api, make):
     w.poll()
     assert w.cursor["reviews_from"] == T0
     assert kinds() == []  # the old review is neither replayed nor missing: #12 was reviewed
+
+
+def test_a_pr_merged_or_closed_is_an_event(api, make):
+    w = first_poll(api, make)
+    merged = issue(12, updated=T1, pr=True, state="closed")
+    merged["pull_request"] = {"merged_at": T1}
+    closed = issue(13, updated=T1, pr=True, state="closed")
+    closed["pull_request"] = {"merged_at": None}
+    api.on(since("issues", T0), Reply(body=[merged, closed, issue(14, updated=T1, state="closed")]))
+    api.on(comments_since(T0), Reply(body=[]))
+    w.poll()
+    got = [(e["kind"], e["number"], e["data"]["merged"]) for e in events.Queue("o/r").pending()]
+    assert got == [("pr-closed", 12, True), ("pr-closed", 13, False)]
