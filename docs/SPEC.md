@@ -228,12 +228,13 @@ Merge authority lives in roles + ruleset only, so moving it to the lead or auto-
 
 | App | Contents | Pull requests | Issues | Checks |
 |---|---|---|---|---|
-| lead | read | read | write | read |
+| lead | read | write | write | read |
 | engineer | write | write | write (comments) | read |
 | reviewer | write | write (reviews only) | read | read |
 
 - Installed only on the project repo (and this repo if dogfooding).
 - `~/.config/agt/apps.toml`: per role, App ID + installation ID + keychain item name. Never the key.
+- The lead needs Pull requests: write to comment on PRs (handoffs, its decisions on disputed findings); GitHub refuses PR comments with read (verified in phase 7; `docs/decisions.md`). With Contents: read its approval doesn't count and it can't merge.
 - The engineer needs Issues: write to comment on its issue: questions for the lead come before a PR exists (verified in phase 6; `docs/decisions.md`). Its role forbids filing or editing issues.
 - The reviewer needs Contents: write because GitHub counts approvals only from accounts with write access (verified in phase 4; `docs/decisions.md`). Its role keeps it to reviewing; the ruleset requires the last push to be approved by someone other than its pusher, so it can't approve its own changes.
 

@@ -83,6 +83,25 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
   the lead never reads half an event while the watcher writes.
 - `done/` is never pruned yet; it grows by one small file per change. Pruning waits until
   its size matters.
+## Phase 7 done: live escalate and handoff on the sandbox
+
+- Scratch issue Shawniz/agent-team-sandbox#13 (filed by the lead bot), PR #14 (engineer bot),
+  approved on its head SHA by the reviewer bot with its `Review of <SHA>:` verdict line;
+  both required checks green.
+- `agt handoff 14` before the review: NOT READY (no approval, no verdict, checks pending),
+  exit 1, nothing posted.
+- **The lead App couldn't comment on a PR with Pull requests: read** (403 "Resource not
+  accessible by integration" on `POST /issues/14/comments`). Its existing PR replies (lead
+  skill sections 4 and 6) had the same gap. Owner's decision: the lead App gets Pull
+  requests: write (SPEC 10, `apps.PERMISSIONS`, `docs/setup.md`). Still can't merge or count
+  as an approval: Contents stays read.
+- After the change, `agt handoff 14` posted the full SPEC 8 summary as `agt-team-lead[bot]`,
+  @mentioning the owner; a re-run printed `(already)` and posted nothing.
+- `agt escalate 13 ... --test 4` posted the structured comment and added `needs-owner`.
+- Phase 7 "done when" met: the owner received a complete handoff on a scratch PR.
+- Still VERIFY, moved to phase 6 PR 5 (the watcher wakes a headless lead): the banner from
+  a headless session. Both commands here ran from a Claude Code session's shell.
+
 ## Phase 7 plan: escalate and handoff
 
 - PRs: (1) `agt escalate`; (2) the handoff summary, gathered and checked; (3) `agt handoff`
@@ -133,8 +152,9 @@ Newest first. Each entry: date, decision or VERIFY result, and why.
 - Comment first, then label: a failure in between leaves an explained comment, not an
   unexplained label. Re-running posts a second comment (escalations aren't deduplicated).
 - The banner is `osascript display notification`, with the text passed as arguments so it
-  can't run as AppleScript. VERIFY on the sandbox run: the banner shows when agt runs from a
-  headless session (macOS may need notifications allowed for Script Editor).
+  can't run as AppleScript. Verified on the owner's Mac: `osascript` exits 0 but shows nothing
+  until Script Editor may notify (owner step, `docs/setup.md`); after that it shows. VERIFY
+  on the sandbox run: the banner shows when agt runs from a headless session.
 
 ## Per-repo state folder; pause; ETags kept across restarts
 
