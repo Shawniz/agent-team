@@ -37,9 +37,16 @@ by the role SPEC 4 gives it.
 1. **The Bug form and issue-lint disagree.** On the owner's report issue-lint flagged the
    form's optional Evidence and Acceptance Criteria as empty and asked for sections the form
    doesn't have (Out Of Scope). A person filling the form as given can't reach `ready`, and
-   the owner found the form heavy. Fix: the form asks a person only for what issue-lint
-   requires of a human report, or issue-lint applies the ready standard only once the lead
-   has triaged. Here the lead's triage covered it.
+   the owner found the form heavy. The lead's rewrite was 466 words for a 16-line fix, and
+   its Evidence and Assumptions named the cause and the fix (`store.py:44-46`, "raise
+   `TaskError` like `remove()`"), which pre-empts the engineer's design and the reviewer's
+   independent approach. Proposed fix, after runs 2 and 3 so all runs share one template
+   (owner agreed: length follows the problem, the reviewer must not be primed):
+   - Always: Problem; for bugs, steps, Expected, Actual; Acceptance criteria; one line
+     `Size: ~N lines` (still parsed by `agt routine` and issue-lint).
+   - Only when non-empty, no "None": Out of scope; Open questions (own heading, still gates
+     `ready`); Evidence (symptoms and sources, no diagnosis); Notes (assumptions, related).
+   - The human form asks only for the core; the lead fills the rest in triage.
 2. **macOS "Terminal would like to access data from other apps" prompt** during the first
    lead session. The owner denied it; the run was unaffected. The source is not identified:
    lead results keep only the final message. **VERIFY** which tool call reads another app's
