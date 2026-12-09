@@ -67,8 +67,11 @@ def environment(
     return env
 
 
-def codex_command(prompt: str, *, cwd: Path) -> list[str]:
-    """Codex headless in its OS sandbox: writes only in `cwd` (and temp), network on."""
+def codex_command(prompt: str, *, cwd: Path, last: Path) -> list[str]:
+    """Codex headless in its OS sandbox: writes only in `cwd` (and temp), network on.
+
+    Its final message goes to `last`, which exists only if the session finished.
+    """
     return [
         "codex",
         "exec",
@@ -78,6 +81,8 @@ def codex_command(prompt: str, *, cwd: Path) -> list[str]:
         "sandbox_workspace_write.network_access=true",
         "--cd",
         str(cwd),
+        "--output-last-message",
+        str(last),
         prompt,
     ]
 

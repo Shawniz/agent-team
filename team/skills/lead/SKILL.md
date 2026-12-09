@@ -20,7 +20,7 @@ Run from the project's main checkout.
 - **Woken by `agt watch`:** the events that woke you are your work list, oldest first.
 - **Started by hand:** build the list from GitHub: `gh issue list --label needs-triage`, `gh issue list --label ready` (unclaimed ones have no `in-progress:*` label), `gh issue list --label needs-owner`, `gh pr list` with each PR's head SHA, reviews and required checks.
 
-Handle each item with the matching section below, then end with the summary (section 10).
+Handle each item with the matching section below, then end with the summary (section 11).
 
 ## 2. New issue (`needs-triage`)
 
@@ -77,6 +77,13 @@ A PR was merged or closed, or the owner ran `agt resume` after a pause.
 1. **PR merged or closed:** `agt release <N>` for the issue it closes (its `Closes #N`), freeing the claim. A PR closed unmerged: decide whether the issue goes back to an engineer (section 3) or needs the issue changed (**draft-issue**); record which.
 2. List the ready issues without a claim (`gh issue list --label ready`, those with no `in-progress:*` label) and delegate the oldest (section 3), as far as the limits allow.
 
-## 10. Summary
+## 10. Session died (`session-died`)
+
+`agt watch` restarts an engineer or reviewer session that died mid-work; it hands it to you when restarting failed, was refused, or the session keeps dying. Read the end of the session's log (the event's `log`) and its `reason`:
+
+- **Transient** (a crash, a usage or rate limit that has passed, a refusal for a limit that has freed): restart it, `agt launch engineer <N> resume` or `agt launch reviewer <PR>`.
+- **The same failure each time** (a broken setup, a command that always fails): run `agt doctor`; if the fix is an owner step, `agt escalate` it with the log's error. Otherwise reply on the issue with what is wrong and leave it.
+
+## 11. Summary
 
 End with one line per item handled: the item, what you did, and anything now waiting (on an engineer, the reviewer or the owner). Items left because of a pause or a limit are listed as such.

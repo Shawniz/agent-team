@@ -34,7 +34,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
-from agt import apps, config, events, github, gitutil, state, wake
+from agt import apps, config, events, github, gitutil, revive, state, wake
 from agt.claim import PREFIX as CLAIM_PREFIX
 from agt.errors import AgtError
 
@@ -263,11 +263,17 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
     if args.once:
         watcher.poll()
         return 0
-    after_poll: Callable[[], None] = _no_lead
+    if args.repo and args.repo != gitutil.github_repo():
+        raise AgtError("run agt watch from the project's checkout: sessions start from it")
+    reviver = revive.Reviver(gh, repo)
+    wake_lead: Callable[[], None] = _no_lead
     if not args.no_lead:
-        if args.repo and args.repo != gitutil.github_repo():
-            raise AgtError("run agt watch from the project's checkout: the lead works in it")
-        after_poll = wake.LeadRunner(watcher.queue, checkout=gitutil.main_checkout()).tick
+        wake_lead = wake.LeadRunner(watcher.queue, checkout=gitutil.main_checkout()).tick
+
+    def after_poll() -> None:
+        reviver.tick()  # restart sessions that died mid-work
+        wake_lead()
+
     try:
         loop(watcher, interval=interval, keep=keep, renew=renew, after_poll=after_poll)
     except KeyboardInterrupt:

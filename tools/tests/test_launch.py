@@ -292,3 +292,29 @@ def test_reviewer_refused_while_paused_or_for_a_closed_pr(api, gh, repo, capsys)
 def test_liveness_checks_the_program_it_launched():
     assert launch.alive(os.getpid(), program="python")
     assert not launch.alive(os.getpid(), program="codex")
+
+
+@pytest.mark.parametrize(
+    ("log", "done"),
+    [
+        ('{"type": "result", "subtype": "success", "is_error": false}', True),
+        ('{"type": "result", "is_error": true}', False),  # ended, but failed
+        ('{"type": "res', False),  # cut off mid-write
+        ("", False),
+        (None, False),  # no log at all
+    ],
+)
+def test_finished_reads_claudes_final_result(tmp_path, log, done):
+    path = tmp_path / "s.log"
+    if log is not None:
+        path.write_text(log)
+    assert launch.finished({"log": str(path)}) is done
+
+
+def test_finished_for_codex_is_its_last_message_file(tmp_path):
+    entry = {"log": str(tmp_path / "r.log"), "program": "codex"}
+    assert not launch.finished(entry)
+    launch.last_message(tmp_path / "r.log").write_text("")
+    assert not launch.finished(entry)
+    launch.last_message(tmp_path / "r.log").write_text("Changes requested.")
+    assert launch.finished(entry)
