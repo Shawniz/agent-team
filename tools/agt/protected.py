@@ -2,8 +2,9 @@
 
     agt protected <file>...
 
-Protected paths are where a change needs the lead's approval (SPEC 4.4): migrations,
-auth, infrastructure, CI and dependency manifests by default. Configuring any
+A change under a protected path isn't routine (SPEC 4.4): its plan goes to the lead, who
+approves it or escalates it to the owner (team/roles/). Migrations, auth, infrastructure, CI
+and dependency manifests by default. Configuring any
 protected.path replaces the defaults.
 """
 

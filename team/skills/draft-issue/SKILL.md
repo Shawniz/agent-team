@@ -69,7 +69,7 @@ Search with 2-3 different keyword sets: `gh issue list --state all --search "<ke
 
 ## 5. Open questions
 
-Only for facts the reporter must supply and decisions that meet an escalation test (owner): `- [ ] <question> (blocks: <what it would change>)`. Ordinary scope and design questions are the lead's to decide: decide them and state the decision in the body. Don't turn real questions into assumptions to reach READY. Any unticked question means **NEEDS INFO**. Tick one (`- [x] ... Answer: ... (<where answered>)`) only when whoever it was for (reporter or owner) has answered it.
+Only for facts the reporter must supply and decisions that meet an escalation test (owner): `- [ ] <question> (blocks: <what it would change>)`. Ordinary scope and design questions are the lead's to decide: decide them and state the decision in the body. Never approve a plan in the issue (protected paths, dependencies): plans are approved when the engineer sends one. Don't turn real questions into assumptions to reach READY. Any unticked question means **NEEDS INFO**. Tick one (`- [x] ... Answer: ... (<where answered>)`) only when whoever it was for (reporter or owner) has answered it.
 
 ## 6. Size
 

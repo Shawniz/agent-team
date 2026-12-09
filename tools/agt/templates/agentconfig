@@ -5,7 +5,8 @@
 	version = 0.1                 # required: the agt version this project uses (X.Y or X.Y.Z)
 
 [protected]
-	# Changes here need the lead's approval. Adding any replaces the default list
+	# Changes here aren't routine: the plan goes to the lead, who approves or escalates it
+	# (team/roles/ in agent-team). Adding any replaces the default list
 	# (migrations/, auth/, infra/, .github/, dependency manifests and lockfiles).
 	# path = migrations/*
 	# path = */migrations/*
