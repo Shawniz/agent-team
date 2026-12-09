@@ -2,6 +2,28 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## agt launch reviewer (Codex)
+
+- VERIFY (codex-cli 0.172.0): `codex exec --sandbox workspace-write -c
+  sandbox_workspace_write.network_access=true "$<skill> <args>"` runs a skill headless
+  (skill from the project's `.agents/skills`; 22 s). In that sandbox `agt as reviewer --
+  gh api ...` worked (keychain and network reachable), and `touch ~/x` was refused by the
+  OS ("Operation not permitted"). The temp folders (`/tmp`, `$TMPDIR`) stay writable.
+- So for Codex the sandbox enforces "no deletes outside the session's folder" itself;
+  `agt guard` (a Claude Code hook) covers Claude sessions only.
+- VERIFY: Codex's commands don't see the session's `gh` stand-in or `GIT_CONFIG_*` (it runs
+  a login shell, which rebuilds PATH, and drops variables named like `*KEY*`/`*TOKEN*`).
+  They still have no personal access: plain `gh` isn't logged in and `git push` can't
+  authenticate. review-pr already runs every GitHub command as `agt as reviewer -- ...`,
+  which is what works there.
+- The reviewer works in a detached worktree at the PR's head SHA (`<main>-review-<N>`,
+  fetched from `pull/<N>/head`), moved to the new head on a re-review, so it can read the
+  code around the diff. One reviewer per PR at a time; refused while paused or for a
+  closed PR. `launches.log` records the SHA and the program, so liveness checks `codex`.
+- Not yet live end to end: the team's skills aren't installed on this laptop (no
+  `lead`/`work-issue`/`review-pr` in `~/.claude/skills` or `~/.agents/skills`); `agt
+  install` comes with the phase's live check.
+
 ## agt launch engineer
 
 - New work needs `ready` (SPEC 7.4). Launch picks the lowest free name `eng-1`, `eng-2`, ...

@@ -47,7 +47,7 @@ BOT = apps.Identity(
 
 
 def run(gh, starter, mode=None, live=()):
-    launches = launch.Launches("o/r", alive=lambda pid: pid in live)
+    launches = launch.Launches("o/r", alive=lambda pid, program: pid in live)
     return launch.engineer(
         gh, "o/r", 7, mode, start=starter, launches=launches, identity=lambda role, repo: BOT
     )
@@ -218,3 +218,77 @@ def test_a_session_that_cannot_start_releases_the_claim(api, gh, repo):
         run(gh, no_claude)
     assert released(api)
     assert entries() == []
+
+
+# ------------------------------------------------------------------------ reviewer
+
+PR = "GET /repos/o/r/pulls/12"
+
+
+def push_pr_head(repo):
+    """A commit on a branch, published as refs/pull/12/head the way GitHub does."""
+    wt = repo.add_worktree("feature")
+    repo.commit("feature.txt", "new\n", cwd=wt)
+    repo.git("push", "-q", "origin", "feature:refs/pull/12/head", cwd=wt)
+    return repo.git("rev-parse", "HEAD", cwd=wt)
+
+
+def review(gh, starter, live=()):
+    launches = launch.Launches("o/r", alive=lambda pid, program: pid in live)
+    return launch.reviewer(gh, "o/r", 12, start=starter, launches=launches)
+
+
+def test_reviewer_runs_codex_on_the_pr_head_in_its_own_worktree(api, gh, repo, capsys):
+    sha = push_pr_head(repo)
+    api.on(PR, Reply(body={"state": "open", "head": {"sha": sha}}))
+    starter = Starter()
+    assert review(gh, starter) == 0
+    wt = repo.root / "proj-review-12"
+    assert repo.git("rev-parse", "HEAD", cwd=wt) == sha
+    (call,) = starter.calls
+    assert call["cmd"][:2] == ["codex", "exec"]
+    assert call["cmd"][-1] == "$review-pr 12"
+    assert call["cmd"][call["cmd"].index("--sandbox") + 1] == "workspace-write"
+    assert call["cwd"] == wt and call["start_new_session"] is True
+    assert "GIT_AUTHOR_NAME" not in call["env"]
+    (entry,) = entries()
+    assert (entry["role"], entry["number"], entry["sha"], entry["program"]) == (
+        "reviewer",
+        12,
+        sha,
+        "codex",
+    )
+    assert f"LAUNCHED: reviewer on #12 at {sha[:7]}" in capsys.readouterr().out
+
+
+def test_a_re_review_moves_the_worktree_to_the_new_head(api, gh, repo):
+    old = push_pr_head(repo)
+    api.on(PR, Reply(body={"state": "open", "head": {"sha": old}}))
+    review(gh, Starter())
+    wt = repo.add_worktree("feature-2")
+    repo.commit("more.txt", "more\n", cwd=wt)
+    new = repo.git("rev-parse", "HEAD", cwd=wt)
+    repo.git("push", "-q", "-f", "origin", "feature-2:refs/pull/12/head", cwd=wt)
+    api.on(PR, Reply(body={"state": "open", "head": {"sha": new}}))
+    assert review(gh, Starter()) == 0
+    assert repo.git("rev-parse", "HEAD", cwd=repo.root / "proj-review-12") == new
+
+
+def test_one_reviewer_per_pr(api, gh, repo, capsys):
+    launch.Launches("o/r").record({"role": "reviewer", "number": 12, "pid": 11, "program": "codex"})
+    assert review(gh, Starter(), live={11}) == 1
+    assert "already running" in capsys.readouterr().out
+    assert api.requests == []
+
+
+def test_reviewer_refused_while_paused_or_for_a_closed_pr(api, gh, repo, capsys):
+    api.on(PR, Reply(body={"state": "closed", "head": {"sha": "a" * 40}}))
+    assert review(gh, Starter()) == 1
+    assert "is closed" in capsys.readouterr().out
+    pause.run("o/r", pause=True)
+    assert review(gh, Starter()) == 1
+
+
+def test_liveness_checks_the_program_it_launched():
+    assert launch.alive(os.getpid(), program="python")
+    assert not launch.alive(os.getpid(), program="codex")

@@ -83,3 +83,12 @@ def test_gh_stand_in_runs_gh_through_agt_as(tmp_path, gh_dir):
 def test_environment_needs_gh(tmp_path):
     with pytest.raises(AgtError, match="gh not found"):
         session.environment({"PATH": str(tmp_path)}, role="lead", root=tmp_path, state=tmp_path)
+
+
+def test_codex_command_runs_in_the_workspace_sandbox_with_network(tmp_path):
+    cmd = session.codex_command("$review-pr 12", cwd=tmp_path)
+    assert cmd[:2] == ["codex", "exec"]
+    assert cmd[cmd.index("--sandbox") + 1] == "workspace-write"
+    assert "sandbox_workspace_write.network_access=true" in cmd
+    assert cmd[cmd.index("--cd") + 1] == str(tmp_path)
+    assert cmd[-1] == "$review-pr 12"

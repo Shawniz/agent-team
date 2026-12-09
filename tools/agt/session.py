@@ -67,6 +67,21 @@ def environment(
     return env
 
 
+def codex_command(prompt: str, *, cwd: Path) -> list[str]:
+    """Codex headless in its OS sandbox: writes only in `cwd` (and temp), network on."""
+    return [
+        "codex",
+        "exec",
+        "--sandbox",
+        "workspace-write",
+        "-c",
+        "sandbox_workspace_write.network_access=true",
+        "--cd",
+        str(cwd),
+        prompt,
+    ]
+
+
 def claude_command(prompt: str, *, name: str) -> list[str]:
     return [
         "claude",
