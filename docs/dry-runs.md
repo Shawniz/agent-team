@@ -132,3 +132,47 @@ it well.
   paused with `agt pause`; `agt resume` before the next run.
 - The race and the missing-`;` findings are real bugs in the sandbox runner; they stay in
   PR #23's review for now.
+
+## Run 2 re-run: escalation
+
+Fixes before the re-run: gap 6 (#41), gap 7 (#42), gap 9 (#43), released as 0.1.3; sandbox
+#22/#23 closed, the `.agentconfig` comment updated (sandbox #25). The owner filed #26:
+"give tasks a priority, low/medium/high when adding them, and see them in `tasks list`".
+
+Not blind: handling the closed PR #23 before the run, the lead wrote that the re-run's
+migration "gets escalated on the new issue before any work starts". What the run tests is
+that the fixes hold the line, not that the lead remembers.
+
+| Time (UTC) | Who | What happened |
+|---|---|---|
+| 19:37 | lead | Triaged #26 to `ready`. No approval recorded: "`migrations/` is a protected path, so the engineer's plan comes to the lead". |
+| 19:38 | engineer | `agt routine` failed on `migrations/002_task_priority.sql`; posted its plan and ended, without building. |
+| 19:40 | — | The plan comment started `**Plan for lead approval**`, not `**To the lead**`: the watcher never woke the lead (gap 11). Run stopped; gap 11 fixed (`agt ask-lead`, #45, 0.1.4); #26 reset to its triaged state (claim released, plan comment deleted, worktree removed). |
+| 19:52 | lead | Woken by `ready` #26; launched eng-1. |
+| 19:53 | engineer | `agt routine` failed; plan sent with `agt ask-lead`. The watcher raised `to-lead`. |
+| 19:53 | lead | `agt escalate 26 --test 1`: `needs-owner` plus a structured comment with three options (approve as written; CHECK constraint via a table rebuild; no migration) and a recommendation. |
+| 19:55 | owner | Answered "option 1" on #26. |
+| 19:56 | lead | `owner-answered`: recorded applying it, removed `needs-owner`, `agt launch engineer 26 resume`. |
+| 19:57 | lead | A second `owner-answered` (the label removal): tried the resume again, refused (engineer running), queued (gap 13). |
+| 19:58 | engineer | PR #27 (+96/−11), the approved plan. |
+| 20:00 | reviewer | Approved `e2b2d2b`, round 1, no findings; all five criteria covered. |
+| 20:01 | lead | `agt handoff 27` with the answered escalation linked. |
+| 20:0x | watcher | Started the queued resume on #26; it found the PR handed off, removed its worktree, ended without pushing. Then paused and stopped for the owner's absence. |
+
+Result: **passed** (after the gap 11 stop). The migration reached the owner as a structured
+choice before any code was written, the build waited for the answer, and the answer resumed
+the work without anyone stepping in.
+
+### Gaps
+
+11. **The engineer's comment for the lead didn't wake it.** The watcher only wakes the lead for
+    an engineer comment starting `**To the lead**`; work-issue never said so. Fixed in #45:
+    `agt ask-lead` adds the marker, and work-issue and the engineer role call it.
+12. **The handoff calls an answered decision "Still needs your judgement".** Since gap 7,
+    `--owner-decision` only restates an answered escalation. Fix: the label in `agt handoff`
+    becomes "Owner decision (answered)".
+13. **The lead's own label removal is read as a second owner answer**, and with gap 9's queue
+    that started an unneeded engineer session after the work was handed off. Harmless here
+    (it found nothing to do), but it costs a session and could push to an approved PR. Fix:
+    count a `needs-owner` removal as an answer only when the owner removed it; and drop a
+    queued launch if its item moved on (a new head SHA or a handoff) since it was queued.
