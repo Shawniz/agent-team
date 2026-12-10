@@ -208,7 +208,7 @@ def test_posts_the_summary_once_and_shows_a_banner(api, gh, capsys):
     serve(api)
     api.on(POST, Reply(201, {"html_url": "https://github.com/o/r/pull/9#issuecomment-5"}))
     banners = []
-    assert handoff_run(gh, banners, "Adds a paid API key (test 2)") == 0
+    assert handoff_run(gh, banners, "Adds a paid API key (test 2, answered: #7)") == 0
     assert api.requests[-1]["route"] == POST
     assert api.requests[-1]["body"]["body"] == (
         f"<!-- agt:handoff {SHA} -->\n"
@@ -222,7 +222,7 @@ def test_posts_the_summary_once_and_shows_a_banner(api, gh, capsys):
         "- **Acceptance criteria** (covering tests in each line):\n"
         "  - [x] Empty input is rejected (`test_rejects_empty`)\n"
         "  - [x] Errors name the field (`test_error_names_field`)\n"
-        "- **Still needs your judgement:** Adds a paid API key (test 2)"
+        "- **Owner decisions (answered):** Adds a paid API key (test 2, answered: #7)"
     )
     assert capsys.readouterr().out == (
         f"HANDED OFF: o/r#9 at {SHA}\nhttps://github.com/o/r/pull/9#issuecomment-5\n"

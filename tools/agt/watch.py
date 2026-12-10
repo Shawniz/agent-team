@@ -8,7 +8,7 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     needs-triage    an open issue labelled needs-triage
     ready           an open issue labelled ready with no in-progress:* claim
     to-lead         an engineer-bot comment starting with **To the lead**
-    owner-answered  the owner commented on a needs-owner item, or its label was removed
+    owner-answered  the owner commented on a needs-owner item, or removed its label
     pr-closed       a PR was merged or closed (data: merged)
     review-needed   an open, non-draft PR whose head SHA the reviewer bot hasn't reviewed
     review          a review submitted on an open PR (not the engineer bot's thread replies)
@@ -125,6 +125,15 @@ class Watcher:
             self._pull(pr)
         self._save()
 
+    def _owner_removed_label(self, n: int) -> bool:
+        """True if the owner, not the lead applying an answer, last removed `needs-owner`."""
+        removals = [
+            e
+            for e in self.gh.paginate(f"/repos/{self.repo}/issues/{n}/events")
+            if e.get("event") == "unlabeled" and e.get("label", {}).get("name") == "needs-owner"
+        ]
+        return bool(removals) and removals[-1]["actor"]["login"] == self.owner
+
     def _issue(self, item: dict, needs_owner: set[int]) -> None:
         n, labels = item["number"], _labels(item)
         data = {"title": item.get("title", ""), "url": item.get("html_url", "")}
@@ -139,7 +148,8 @@ class Watcher:
             needs_owner.add(n)
         elif n in needs_owner:
             needs_owner.discard(n)
-            self._add("owner-answered", f"owner-answered:{stamp}", n, data)
+            if self._owner_removed_label(n):
+                self._add("owner-answered", f"owner-answered:{stamp}", n, data)
         if "pull_request" in item:
             return
         if "needs-triage" in labels:

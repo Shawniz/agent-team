@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Only the owner's own label removal is an answer; handoff wording
+
+Dry run 2 re-run, gaps 12 and 13 (`docs/dry-runs.md`).
+- Gap 13: the lead removes `needs-owner` when it applies an owner's comment (gap 7), and the
+  watcher read that removal as a second answer; through gap 9's queue it started an unneeded
+  engineer session after the handoff. When the label disappears, the watcher now reads the
+  issue's events and counts it only if the owner removed it (one extra request, only then).
+  Not done: dropping a queued launch whose item moved on. With the duplicate event gone, the
+  only way to queue a stale launch is a redundant relaunch by the lead; revisit if a run shows
+  one.
+- Gap 12: the handoff's last line read "Still needs your judgement", but since gap 7 it only
+  restates answered escalations. It now reads "Owner decisions (answered)".
+
 ## Engineers ask the lead through agt ask-lead
 
 Dry run 2 re-run, gap 11 (`docs/dry-runs.md`): the watcher wakes the lead only for an

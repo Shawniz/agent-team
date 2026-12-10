@@ -211,7 +211,7 @@ When the reviewer approves the current SHA and required checks pass, the lead ru
 - Review verdict, SHA reviewed, rounds taken
 - Required checks: status of each
 - Acceptance criteria: ticked, with covering tests (from the PR body)
-- Any decision still needing the owner's judgement (or "none")
+- Owner decisions already answered for this work, with links (or "none"); an open one is escalated, not handed off
 
 ## 9. GitHub configuration (`agt setup`)
 

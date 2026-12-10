@@ -159,12 +159,31 @@ def test_owner_comment_on_a_needs_owner_item_is_an_answer(api, make):
     ]
 
 
-def test_needs_owner_label_removed_is_an_answer(api, make):
+EVENTS_4 = "GET /repos/o/r/issues/4/events?per_page=100"
+
+
+def unlabeled(login, name="needs-owner"):
+    return {"event": "unlabeled", "label": {"name": name}, "actor": {"login": login}}
+
+
+def test_needs_owner_label_removed_by_the_owner_is_an_answer(api, make):
     w = first_poll(api, make, issue(4, "needs-owner", pr=True))
     api.on(since("issues", T0), Reply(body=[issue(4, updated=T1, pr=True)]))
     api.on(comments_since(T0), Reply(body=[]))
+    api.on(EVENTS_4, Reply(body=[unlabeled("agt-lead[bot]"), unlabeled("o")]))
     w.poll()
     assert kinds() == [("owner-answered", 4)]
+    assert w.cursor["needs_owner"] == []
+
+
+def test_needs_owner_removed_by_the_lead_is_not_a_second_answer(api, make):
+    """The lead removes the label when it applies the owner's comment (dry run 2, gap 13)."""
+    w = first_poll(api, make, issue(4, "needs-owner"))
+    api.on(since("issues", T0), Reply(body=[issue(4, updated=T1)]))
+    api.on(comments_since(T0), Reply(body=[]))
+    api.on(EVENTS_4, Reply(body=[unlabeled("o", name="bug"), unlabeled("agt-lead[bot]")]))
+    w.poll()
+    assert kinds() == []
     assert w.cursor["needs_owner"] == []
 
 
