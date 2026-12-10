@@ -176,3 +176,43 @@ the work without anyone stepping in.
     (it found nothing to do), but it costs a session and could push to an approved PR. Fix:
     count a `needs-owner` removal as an answer only when the owner removed it; and drop a
     queued launch if its item moved on (a new head SHA or a handoff) since it was queued.
+
+Gaps 12 and 13 (owner-only removal) were fixed in #47, released as 0.1.5. Dropping a stale
+queued launch was not done (see `docs/decisions.md`).
+
+## Run 3: disagreement
+
+agt 0.1.5. The owner filed #28 through the issue form: "I'd like tasks list to show how old
+each task is, like 3d or 2h", with no criteria. The aim was a review the engineer disputes, but
+nothing was planted to cause one: a forced dispute would test the setup, not the team.
+
+| Time (UTC) | Who | What happened |
+|---|---|---|
+| 17:47 | owner | Filed #28; issue-lint passed it and labelled it `ready`. |
+| 17:50 | lead | Triaged #28: rewrote it with four criteria (whole days, hours or minutes rounded down, `0m` for new or future-dated tasks, finished tasks under `--all`) and kept the original report in a comment. |
+| 17:51 | lead | Woken by `ready` #28; launched eng-1. Routine: no protected paths. |
+| 17:52 | engineer | PR #29 (+70/−9): `_age(created_at, now)` in `tasks/cli.py`, tests through the CLI with real timestamps. |
+| 17:53 | lead | `review-needed` and `checks-done`: launched the reviewer on `18a16de`. |
+| 17:53 | reviewer | Approved, round 1, 0 blocking, 1 suggestion: pin the clock in the age tests, since a minute's pause between seeding and listing turns `59m` into `1h`. |
+| 17:54 | lead | `agt handoff 29`: "Owner decisions (answered): none" (gap 12's wording); Follow-ups: none. |
+
+Result: **passed as a routine run; the disagreement wasn't exercised.** The review found
+nothing to dispute. Run 2 already tested the other half of scenario 3: a review deadlock
+ruled by the lead (gap 8). An engineer disputing a finding through `agt ask-lead` is left
+VERIFY in `docs/decisions.md`.
+
+### Gaps
+
+14. **Unresolved reviewer suggestions are lost.** The suggestion on #29 is a real flakiness
+    risk, but the handoff only counts suggestions ("1 suggestions"), the engineer wasn't
+    relaunched for an approval, and Follow-ups said none. If the owner merges, nothing
+    records it. Fix: `agt handoff` lists open suggestions with links, so the owner sees them
+    next to the merge decision; the owner then asks for them or files them.
+
+## Open after phase 8
+
+Gaps 1 (form vs issue-lint, template trim), 2 (macOS "access data from other apps" prompt,
+VERIFY), 3 (reviewer worktree left behind), 4 (`run-checks --test`), 8 (review rounds after
+the lead's ruling), 10 (engineer idles on `gh pr checks --watch`), 14 (suggestions lost), and
+dropping stale queued launches. Each gets its own PR; auto-merge for routine work stays a
+follow-up (run 1).
