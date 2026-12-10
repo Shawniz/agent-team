@@ -208,11 +208,19 @@ VERIFY in `docs/decisions.md`.
     relaunched for an approval, and Follow-ups said none. If the owner merges, nothing
     records it. Fix: `agt handoff` lists open suggestions with links, so the owner sees them
     next to the merge decision; the owner then asks for them or files them.
+15. **Owner feedback on a handed-off PR wakes no one.** The owner replied "do this" on the
+    suggestion's review thread; nothing happened. The watcher polls only issue comments
+    (review-thread replies are another endpoint), and counts owner comments only on
+    `needs-owner` items, so after the handoff "merge" is the only answer the system acts on.
+    Fix: an `owner-feedback` event for any owner comment, review-thread reply or
+    changes-requested review on an open PR; the lead launches the engineer in `pr-feedback`
+    mode and the PR goes through review again.
 
 ## Open after phase 8
 
 Gaps 1 (form vs issue-lint, template trim), 2 (macOS "access data from other apps" prompt,
 VERIFY), 3 (reviewer worktree left behind), 4 (`run-checks --test`), 8 (review rounds after
-the lead's ruling), 10 (engineer idles on `gh pr checks --watch`), 14 (suggestions lost), and
+the lead's ruling), 10 (engineer idles on `gh pr checks --watch`), 14 (suggestions lost), 15 (owner feedback
+on a handed-off PR ignored), and
 dropping stale queued launches. Each gets its own PR; auto-merge for routine work stays a
 follow-up (run 1).
