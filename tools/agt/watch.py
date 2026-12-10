@@ -9,9 +9,11 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     ready           an open issue labelled ready with no in-progress:* claim
     to-lead         an engineer-bot comment starting with **To the lead**
     owner-answered  the owner commented on a needs-owner item, or removed its label
+    owner-feedback  the owner commented on a PR (outside needs-owner), or reviewed it (a
+                    review-thread reply is a review); not a bare approval
     pr-closed       a PR was merged or closed (data: merged)
     review-needed   an open, non-draft PR whose head SHA the reviewer bot hasn't reviewed
-    review          a review submitted on an open PR (not the engineer bot's thread replies)
+    review          a review submitted on an open PR (not the engineer's or the owner's)
     checks-done     every check run on an open PR's head SHA has completed
 
 The first run looks at open issues and PRs only; after that each poll asks GitHub only for
@@ -170,7 +172,10 @@ class Watcher:
             if author == self.engineer or r["submitted_at"] < self.cursor["reviews_from"]:
                 continue
             review = {"url": r["html_url"], "author": author, "state": r["state"].lower()}
-            self._add("review", f"review:{r['id']}", n, {**review, "sha": r["commit_id"]})
+            if author != self.owner:
+                self._add("review", f"review:{r['id']}", n, {**review, "sha": r["commit_id"]})
+            elif r["state"] != "APPROVED" or (r.get("body") or "").strip():
+                self._add("owner-feedback", f"owner-feedback:review:{r['id']}", n, review)
         reviewed = any(
             r["user"]["login"] == self.reviewer and r["commit_id"] == sha for r in reviews
         )
@@ -194,6 +199,8 @@ class Watcher:
                 self._add("to-lead", f"to-lead:{c['id']}", n, data)
             elif login == self.owner and n in needs_owner:
                 self._add("owner-answered", f"owner-answered:comment:{c['id']}", n, data)
+            elif login == self.owner and "/pull/" in c["html_url"]:
+                self._add("owner-feedback", f"owner-feedback:comment:{c['id']}", n, data)
         self.cursor["comments"] = max(
             [c["updated_at"] for c in comments] + [self.cursor["comments"]]
         )

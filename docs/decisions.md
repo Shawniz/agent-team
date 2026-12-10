@@ -10,6 +10,19 @@ of scenario 3. VERIFY: an engineer disputing a blocking finding through `agt ask
 lead ruling on it, hasn't happened in a run. Not forced: a planted dispute would test the
 setup, not the team. Check it on the first real one.
 
+## Open suggestions in the handoff; owner feedback on a PR wakes the lead
+
+Dry run 3, gaps 14 and 15 (`docs/dry-runs.md`). After an approval nobody acts on the
+reviewer's suggestions, and the handoff only counted them. The owner replied "do this" on
+one; the watcher ignored it (owner comments counted only on `needs-owner` items).
+- `agt handoff` lists the suggestions made on the handed-off SHA, with links; earlier rounds'
+  were answered in pr-feedback. Read from the `**suggestion:**` prefix review-pr sets.
+- New watcher event `owner-feedback`: the owner's comment on a PR (outside `needs-owner`) or
+  review on one. A review-thread reply is a review on GitHub (state commented), so no extra
+  endpoint is polled; a bare approval is skipped. The lead sends it to the engineer in
+  pr-feedback mode, where the owner's asks count as blocking. Owner comments on plain issues
+  still wake no one: not seen in a run.
+
 ## Only the owner's own label removal is an answer; handoff wording
 
 Dry run 2 re-run, gaps 12 and 13 (`docs/dry-runs.md`).

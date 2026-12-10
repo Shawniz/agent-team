@@ -8,6 +8,9 @@ can. Nothing else by default.
 - **Merges.** The owner is the only one who merges; the repo's rulesets enforce it.
 - **Escalations** from the lead: decisions that meet an escalation test (`lead.md`). The
   answer is a comment on the item, or removing `needs-owner`.
+- **Changes to a handed-off PR:** the handoff lists the reviewer's open suggestions. A reply
+  on one, or any comment or review on the PR, sends it back to the engineer through the lead;
+  merging leaves them.
 - **Draft-only mode:** the owner can tell the lead to draft issues without filing them.
 
 ## Doesn't

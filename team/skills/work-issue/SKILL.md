@@ -119,7 +119,7 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 
 ## pr-feedback mode
 
-1. Read the reviews on the PR: `gh pr view MY_BRANCH --json reviews,comments` and `gh api repos/{owner}/{repo}/pulls/<PR>/comments`. Work from the latest review, on the latest SHA.
+1. Read the reviews on the PR: `gh pr view MY_BRANCH --json reviews,comments` and `gh api repos/{owner}/{repo}/pulls/<PR>/comments`. Work from the latest review, on the latest SHA. The owner's comments and replies since your last push are blocking findings: do what they ask, or send it to the lead if it goes beyond the issue.
 2. **Blocking** findings: fix each in scope (phases 4-5 apply). If you think one is wrong, reply with your evidence and send the disagreement to the lead; don't leave it silently unfixed.
 3. **Suggestions:** fix the ones worth it in scope; reply to the rest with one line on why not.
 4. Push. The new SHA is the request for re-review. Reply to each finding saying what changed (or why not), with the commit.
