@@ -11,8 +11,9 @@ prints NOT READY and each problem, and exits 1.
 
 The handoff is a PR comment that @mentions the repo owner, plus a banner on this Mac. It is
 posted once per head SHA: its first line is a hidden marker naming the SHA, and a re-run on
-the same SHA posts nothing. --owner-decision names a decision in the PR still needing the
-owner (default: none). <pr> is a number (in the origin remote's repo) or owner/name#number.
+the same SHA posts nothing. --owner-decision restates escalations the owner already answered,
+with links (default: none); an unanswered one is escalated, not handed off. <pr> is a
+number (in the origin remote's repo) or owner/name#number.
 Run it as the lead: `agt as lead -- agt handoff <pr>`.
 """
 
@@ -173,7 +174,7 @@ def comment(s: Summary, owner_decision: str) -> str:
         f"- **Review:** {s.verdict} SHA reviewed: `{s.sha}`. Rounds taken: {s.rounds}.\n"
         f"- **Required checks:**\n{checks}\n"
         f"- **Acceptance criteria** (covering tests in each line):\n{ticked}\n"
-        f"- **Still needs your judgement:** {owner_decision}"
+        f"- **Owner decisions (answered):** {owner_decision}"
     )
 
 
@@ -213,7 +214,7 @@ def main(argv: list[str], prog: str = "agt handoff") -> int:
     parser = argparse.ArgumentParser(prog=prog, description="hand a merge-ready PR to the owner")
     parser.add_argument("pr", help="PR number, or owner/name#number")
     parser.add_argument(
-        "--owner-decision", default="none", help="a decision in the PR still needing the owner"
+        "--owner-decision", default="none", help="escalations the owner answered, with links"
     )
     args = parser.parse_args(argv)
     repo, number = gitutil.issue_ref(args.pr, what="pr")
