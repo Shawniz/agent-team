@@ -341,13 +341,53 @@ def test_reviews_since_the_first_run_are_events(api, make):
             review(1, REVIEWER, "CHANGES_REQUESTED", at="2026-12-07T09:00:00Z"),  # before
             review(2, REVIEWER, "APPROVED", at=T1),
             review(3, ENGINEER, "COMMENTED", at=T1),  # the engineer's thread reply
-            review(4, "o", "COMMENTED", at=T1),
+            review(4, "mallory", "COMMENTED", at=T1),
         ],
     )
     pending = poll_prs(api, make, pull(12))
     got = [(e["key"], e["data"]["state"], e["data"]["author"]) for e in pending]
     got = [g for g in got if g[0].startswith("review:")]
-    assert got == [("review:2", "approved", REVIEWER), ("review:4", "commented", "o")]
+    assert got == [("review:2", "approved", REVIEWER), ("review:4", "commented", "mallory")]
+
+
+def test_the_owners_review_or_thread_reply_on_a_pr_is_feedback(api, make):
+    bare = review(4, "o", "APPROVED", at=T1)
+    with_body = {**review(5, "o", "APPROVED", at=T1), "body": "Also rename the flag."}
+    on_pr(
+        api,
+        12,
+        reviews=[
+            review(1, REVIEWER, at=T1),
+            review(2, "o", "COMMENTED", at=T1),  # a reply on the reviewer's suggestion
+            review(3, "o", "CHANGES_REQUESTED", at=T1),
+            bare,
+            with_body,
+        ],
+    )
+    pending = poll_prs(api, make, pull(12))
+    got = [(e["kind"], e["key"]) for e in pending if e["kind"] in ("review", "owner-feedback")]
+    assert got == [
+        ("review", "review:1"),
+        ("owner-feedback", "owner-feedback:review:2"),
+        ("owner-feedback", "owner-feedback:review:3"),
+        ("owner-feedback", "owner-feedback:review:5"),
+    ]
+
+
+def test_the_owners_comment_on_a_pr_is_feedback(api, make):
+    w = first_poll(api, make, issue(4, "needs-owner", pr=True))
+    api.on(since("issues", T0), Reply(body=[]))
+    on_pull = {**comment(300, 12, "o", "do this"), "html_url": "https://github.com/o/r/pull/12#c"}
+    escalated = {**comment(301, 4, "o", "B"), "html_url": "https://github.com/o/r/pull/4#c"}
+    api.on(
+        comments_since(T0),
+        Reply(body=[on_pull, escalated, comment(302, 5, "o", "on an issue")]),
+    )
+    w.poll()
+    assert [(e["kind"], e["key"]) for e in events.Queue("o/r").pending()] == [
+        ("owner-feedback", "owner-feedback:comment:300"),
+        ("owner-answered", "owner-answered:comment:301"),
+    ]
 
 
 def test_checks_done_when_every_run_on_the_head_has_completed(api, make):

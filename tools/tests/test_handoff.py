@@ -14,6 +14,7 @@ COMMENTS = "GET /repos/o/r/issues/9/comments?per_page=100"
 RULES = "GET /repos/o/r/rules/branches/main?per_page=100"
 RUNS = f"GET /repos/o/r/commits/{SHA}/check-runs?per_page=100"
 STATUS = f"GET /repos/o/r/commits/{SHA}/status"
+FINDINGS = "GET /repos/o/r/pulls/9/comments?per_page=100"
 
 BODY = """**Summary:** Fix the thing.
 
@@ -66,8 +67,33 @@ def run(name, status="completed", conclusion="success", rid=1):
     return {"id": rid, "name": name, "status": status, "conclusion": conclusion}
 
 
-def serve(api, *, the_pr=None, reviews=None, comments=None, rules=None, runs=None, statuses=()):
+def finding(cid, body, sha=SHA, reply_to=None):
+    url = f"https://github.com/o/r/pull/9#discussion_r{cid}"
+    found = {"id": cid, "path": "a.py", "body": body, "original_commit_id": sha, "html_url": url}
+    return found | ({"in_reply_to_id": reply_to} if reply_to else {})
+
+
+SUGGESTED = [
+    finding(10, "**suggestion:** Pin the clock.\nA minute's pause flips 59m to 1h."),
+    finding(11, "**suggestion:** Older round, answered.", sha=OLD),
+    finding(12, "**suggestion:** not this one: a reply", reply_to=10),
+    finding(13, "Looks fine here."),
+]
+
+
+def serve(
+    api,
+    *,
+    the_pr=None,
+    reviews=None,
+    comments=None,
+    rules=None,
+    runs=None,
+    statuses=(),
+    findings=SUGGESTED,
+):
     api.on(PR, Reply(body=the_pr or pr()))
+    api.on(FINDINGS, Reply(body=list(findings)))
     api.on(REVIEWS, Reply(body=[review("APPROVED")] if reviews is None else reviews))
     if comments is None:
         comments = [
@@ -91,6 +117,9 @@ def test_a_merge_ready_pr_has_a_full_summary_and_no_problems(api, gh):
     assert s.issues == ["o/r#7"]
     assert s.verdict == "approve, 0 blocking, 1 suggestions (round 2 of 2)."
     assert s.rounds == 2
+    assert s.suggestions == [
+        ("a.py", "https://github.com/o/r/pull/9#discussion_r10", "Pin the clock.")
+    ]
     assert s.checks == [handoff.Check("checks", "success"), handoff.Check("size", "success")]
     assert s.criteria == [
         (True, "Empty input is rejected (`test_rejects_empty`)"),
@@ -222,12 +251,20 @@ def test_posts_the_summary_once_and_shows_a_banner(api, gh, capsys):
         "- **Acceptance criteria** (covering tests in each line):\n"
         "  - [x] Empty input is rejected (`test_rejects_empty`)\n"
         "  - [x] Errors name the field (`test_error_names_field`)\n"
+        "- **Open suggestions** (reply on one to have it done; merging leaves it):\n"
+        "  - [a.py](https://github.com/o/r/pull/9#discussion_r10): Pin the clock.\n"
         "- **Owner decisions (answered):** Adds a paid API key (test 2, answered: #7)"
     )
     assert capsys.readouterr().out == (
         f"HANDED OFF: o/r#9 at {SHA}\nhttps://github.com/o/r/pull/9#issuecomment-5\n"
     )
     assert banners == [("agt: o/r#9 ready to merge", "Fix the thing")]
+
+
+def test_no_open_suggestions_says_none(api, gh):
+    serve(api, findings=[])
+    s = handoff.gather(gh, "o/r", 9)
+    assert "- **Open suggestions:** none\n" in handoff.comment(s, "none")
 
 
 def test_a_pr_that_is_not_ready_is_refused_without_posting(api, gh, capsys):

@@ -60,9 +60,10 @@ Read the verdict line (`Review of <SHA>: ...`) and the review.
   - The required review and checks still apply. If the PR can't get an eligible approval without dropping a safeguard, that is an escalation (test 4).
 - **"Verdict is chat-only" or "approval not eligible":** the reviewer couldn't post a counting review. Run `agt doctor`; if the fix is an owner step (Apps, keys, permissions), `agt escalate` it with what `agt doctor` reported.
 
-## 7. Owner answered (`needs-owner`)
+## 7. Owner answered (`owner-answered`, `owner-feedback`)
 
-The owner commented on, or removed `needs-owner` from, an item you escalated. Read the answer, record that you're applying it, remove `needs-owner` if it is still there (`agt as lead -- gh issue edit <N> --remove-label needs-owner`), and resume what it blocked: `agt launch engineer <N> resume`, **draft-issue**, or a section above.
+- **An escalation answered:** the owner commented on, or removed `needs-owner` from, an item you escalated. Read the answer, record that you're applying it, remove `needs-owner` if it is still there (`agt as lead -- gh issue edit <N> --remove-label needs-owner`), and resume what it blocked: `agt launch engineer <N> resume`, **draft-issue**, or a section above.
+- **Feedback on a PR:** the owner commented on or reviewed an open PR, often a reply on a suggestion the handoff listed. If it asks for a change, reply on the PR that it goes back to the engineer, then `agt launch engineer <N> pr-feedback` for the issue the PR closes; the new SHA is reviewed and handed off again. A question: answer it on the PR. Nothing asked: nothing to do.
 
 ## 8. Merge-ready PR
 

@@ -5,9 +5,10 @@
 
 `gather` reads what the owner needs for a merge decision: the PR and the issues it closes,
 the reviewer's verdict on the head SHA and the rounds taken, each required check on that
-SHA, and the acceptance criteria ticked in the PR body. `Summary.problems` lists every
-reason the PR isn't merge-ready; a handoff is only posted when there are none. Otherwise it
-prints NOT READY and each problem, and exits 1.
+SHA, the acceptance criteria ticked in the PR body, and the reviewer's suggestions on that
+SHA (nobody acts on them after an approval, so the owner sees them before merging).
+`Summary.problems` lists every reason the PR isn't merge-ready; a handoff is only posted
+when there are none. Otherwise it prints NOT READY and each problem, and exits 1.
 
 The handoff is a PR comment that @mentions the repo owner, plus a banner on this Mac. It is
 posted once per head SHA: its first line is a hidden marker naming the SHA, and a re-run on
@@ -33,6 +34,7 @@ MARKER = "<!-- agt:handoff {sha} -->"
 PASSING = {"success", "neutral", "skipped"}  # conclusions GitHub counts as passing
 SECTION = re.compile(r"^\s*(?:#{1,6}\s+(.+?)|\*\*([^*]+?)\*\*.*?)\s*$")  # heading or **Label:**
 CRITERION = re.compile(r"^\s*[-*]\s+\[([ xX])\]\s+(.+?)\s*$")
+SUGGESTION = "**suggestion:**"
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,7 @@ class Summary:
     rounds: int
     checks: list[Check]
     criteria: list[tuple[bool, str]] = field(default_factory=list)
+    suggestions: list[tuple[str, str, str]] = field(default_factory=list)  # path, link, text
     handed_off: str | None = None  # link to an earlier handoff of this SHA
 
     def problems(self) -> list[str]:
@@ -97,6 +100,17 @@ def criteria(body: str) -> list[tuple[bool, str]]:
         elif inside and (item := CRITERION.match(line)):
             found.append((item.group(1) != " ", item.group(2)))
     return found
+
+
+def suggestions(findings: list[dict], sha: str) -> list[tuple[str, str, str]]:
+    """The reviewer's suggestions made on `sha` (path, link, first line), not replies."""
+    return [
+        (f["path"], f["html_url"], f["body"].strip()[len(SUGGESTION) :].strip().splitlines()[0])
+        for f in findings
+        if f["original_commit_id"] == sha
+        and not f.get("in_reply_to_id")
+        and f["body"].strip().startswith(SUGGESTION)
+    ]
 
 
 def _approved(reviews: list[dict], sha: str) -> bool:
@@ -160,6 +174,7 @@ def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
         rounds=len(verdicts),
         checks=_checks(gh, repo, base, sha),
         criteria=criteria(body),
+        suggestions=suggestions(gh.paginate(f"/repos/{repo}/pulls/{number}/comments"), sha),
         handed_off=earlier[0] if earlier else None,
     )
 
@@ -167,6 +182,13 @@ def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
 def comment(s: Summary, owner_decision: str) -> str:
     checks = "\n".join(f"  - {c.name}: {c.state}" for c in s.checks)
     ticked = "\n".join(f"  - [x] {text}" for _, text in s.criteria)
+    if s.suggestions:
+        listed = "\n".join(f"  - [{path}]({url}): {text}" for path, url, text in s.suggestions)
+        open_ = (
+            f"- **Open suggestions** (reply on one to have it done; merging leaves it):\n{listed}"
+        )
+    else:
+        open_ = "- **Open suggestions:** none"
     return (
         f"{MARKER.format(sha=s.sha)}\n"
         f"@{s.repo.split('/')[0]} **Ready for your merge decision:** [{s.title}]({s.url})\n\n"
@@ -174,6 +196,7 @@ def comment(s: Summary, owner_decision: str) -> str:
         f"- **Review:** {s.verdict} SHA reviewed: `{s.sha}`. Rounds taken: {s.rounds}.\n"
         f"- **Required checks:**\n{checks}\n"
         f"- **Acceptance criteria** (covering tests in each line):\n{ticked}\n"
+        f"{open_}\n"
         f"- **Owner decisions (answered):** {owner_decision}"
     )
 
