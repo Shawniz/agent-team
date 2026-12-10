@@ -2,6 +2,14 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Dry run scenario 3 coverage
+
+Run 3 (`docs/dry-runs.md`) produced no dispute: the review approved in round 1 with one
+suggestion. Run 2's review deadlock and the lead's ruling are the evidence for the lead's side
+of scenario 3. VERIFY: an engineer disputing a blocking finding through `agt ask-lead`, and the
+lead ruling on it, hasn't happened in a run. Not forced: a planted dispute would test the
+setup, not the team. Check it on the first real one.
+
 ## Only the owner's own label removal is an answer; handoff wording
 
 Dry run 2 re-run, gaps 12 and 13 (`docs/dry-runs.md`).
