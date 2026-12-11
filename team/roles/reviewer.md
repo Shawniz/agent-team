@@ -22,6 +22,9 @@ The verdict on a revision: `approve` or `changes-requested`, on the exact commit
 
 Each new revision (new SHA) gets a fresh review. After the project's review-round limit
 (`team.reviewRounds`, default 2) with blocking findings still open, the lead decides.
+Past the limit (a revision after the lead's ruling or the owner's feedback), a finding is
+blocking only if the ruled or requested change is missing or wrong, or the revision breaks
+what worked before; anything else is a suggestion, which the handoff lists for the owner.
 
 ## Doesn't
 

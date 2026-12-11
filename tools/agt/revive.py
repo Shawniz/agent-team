@@ -42,7 +42,8 @@ class Reviver:
 
     def _launch(self, entry: dict) -> int:
         if entry["role"] == "reviewer":
-            return launch.reviewer(self.gh, self.repo, entry["number"], auto=True)
+            again = entry.get("waiting", False) and entry.get("mode") == "again"
+            return launch.reviewer(self.gh, self.repo, entry["number"], auto=True, again=again)
         mode = entry["mode"] if entry.get("waiting") else "resume"
         return launch.engineer(self.gh, self.repo, entry["number"], mode, auto=True)
 

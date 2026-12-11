@@ -198,3 +198,12 @@ def test_no_waiting_launch_starts_while_paused(queued):
     pause.run("o/r", pause=True)
     reviver.tick()
     assert asked == []
+
+
+def test_a_queued_re_review_keeps_again(monkeypatch):
+    calls = []
+    monkeypatch.setattr(launch, "reviewer", lambda gh, repo, n, **kw: calls.append(kw) or 0)
+    reviver = revive.Reviver(None, "o/r")
+    reviver._launch({"role": "reviewer", "number": 12, "mode": "again", "waiting": True})
+    reviver._launch({"role": "reviewer", "number": 12})  # a revived review
+    assert calls == [{"auto": True, "again": True}, {"auto": True, "again": False}]
