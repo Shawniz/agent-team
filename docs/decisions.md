@@ -2,6 +2,16 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Free engineer slots are filled without waiting for a merge
+
+An engineer session ends as its PR opens, freeing a slot, but the lead only went back to the
+ready issues on `pr-closed` or `resumed`; a launch refused at `team.maxEngineers` was dropped.
+With several engineers, ready work would sit until the owner merged something. `agt watch`
+now raises `capacity` when a slot is free (fewer live engineer sessions than the limit, not
+paused) and unclaimed ready issues exist, once per launch-log length, so once until the next
+launch. The lead fills it as on `pr-closed`. Not chosen: queueing refused launches to start
+automatically, which would bypass the lead's choice of which issue next (overlap, blockers).
+
 ## Skills locate agent-team with `realpath`, never by searching
 
 Gap 2 (the macOS "access data from other apps" prompt). Verified from the sessions'

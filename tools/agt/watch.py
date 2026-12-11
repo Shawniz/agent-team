@@ -15,6 +15,9 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     review-needed   an open, non-draft PR whose head SHA the reviewer bot hasn't reviewed
     review          a review submitted on an open PR (not the engineer's or the owner's)
     checks-done     every check run on an open PR's head SHA has completed
+    capacity        an engineer slot is free (fewer live sessions than team.maxEngineers,
+                    not paused) and ready issues are unclaimed (data: ready); once until the
+                    next launch. A slot frees when a session ends, usually as its PR opens.
 
 The first run looks at open issues and PRs only; after that each poll asks GitHub only for
 issues and comments updated since the last one (a cursor saved in the state folder, with
@@ -78,6 +81,7 @@ class Watcher:
         self.state = state.repo_dir(repo)
         self._clock = clock
         self.cursor = self._load_cursor()
+        self.slots = lambda: engineer_slots(repo)  # (free engineer slots, launches so far)
 
     def _load_cursor(self) -> dict:
         path = self.state / CURSOR
@@ -129,7 +133,21 @@ class Watcher:
         self.cursor.setdefault("reviews_from", now)  # also for a cursor saved before PR events
         for pr in self.gh.paginate(f"/repos/{self.repo}/pulls?state=open"):
             self._pull(pr)
+        self._capacity()
         self._save()
+
+    def _capacity(self) -> None:
+        free, launched = self.slots()
+        if free <= 0:
+            return
+        ready = [
+            i["number"]
+            for i in self.gh.paginate(f"/repos/{self.repo}/issues?state=open&labels=ready")
+            if "pull_request" not in i and not any(x.startswith(CLAIM_PREFIX) for x in _labels(i))
+        ]
+        if ready:
+            data = {"free": free, "ready": ready}
+            self._add("capacity", f"capacity:{launched}", ready[0], data)
 
     def _owner_removed_label(self, n: int) -> bool:
         """True if the owner, not the lead applying an answer, last removed `needs-owner`."""
@@ -209,6 +227,15 @@ class Watcher:
         self.cursor["comments"] = max(
             [c["updated_at"] for c in comments] + [self.cursor["comments"]]
         )
+
+
+def engineer_slots(repo: str, launches: launch.Launches | None = None) -> tuple[int, int]:
+    """(engineer slots free, launches so far); no slot is free while paused."""
+    launches = launches or launch.Launches(repo)
+    if state.paused(repo):
+        return 0, len(launches.entries())
+    limit = int(config.cfg("team.maxEngineers", "1"))
+    return max(0, limit - len(launches.live("engineer"))), len(launches.entries())
 
 
 def loop(
