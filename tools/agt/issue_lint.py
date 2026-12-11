@@ -77,17 +77,11 @@ DEFAULT_VAGUE = [
 EMPTY_MARKERS = {"", "_no response_", "n/a", "-"}
 NONE_MARKERS = {"none", "none.", "none found", "none found.", "no", "nothing"}
 
-COMMON_SECTIONS = [
-    "problem",
-    "evidence",
-    "acceptance criteria",
-    "out of scope",
-    "assumptions",
-    "open questions",
-    "size estimate",
-    "related",
-]
+# Always required. The size is usually one line, `Size: ~N lines`, not a section.
+COMMON_SECTIONS = ["problem", "acceptance criteria", "size estimate"]
 BUG_SECTIONS = ["steps to reproduce", "expected", "actual"]
+# Out of scope, Open questions, Evidence and Notes appear only when they have content;
+# left empty (an unfilled form field), they are ignored.
 
 # Headings people actually write, mapped to canonical names.
 ALIASES = {
@@ -103,7 +97,9 @@ ALIASES = {
     "non-goals": "out of scope",
     "size": "size estimate",
     "estimate": "size estimate",
-    "related issues": "related",
+    "related issues": "notes",
+    "related": "notes",
+    "assumptions": "notes",
     "questions": "open questions",
 }
 
@@ -111,6 +107,7 @@ LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(\[[ xX]\]\s*)?(.*\S)\s*$")
 HEADING = re.compile(r"^#{2,3}\s+(.+?)\s*#*\s*$")
 SIZE_TOTAL = re.compile(r"(\d+)\s*lines", re.I)  # "~180 lines"
 CODE_REF = re.compile(r"[\w./-]+\.\w+:\d+|https?://\S+")
+SIZE_LINE = re.compile(r"^\s*\**size(?: estimate)?\s*:\s*\**\s*(.+?)\s*$", re.I)
 
 
 @dataclass
@@ -170,7 +167,10 @@ def parse_sections(body: str) -> dict[str, str]:
         if line.strip().startswith("```"):
             in_fence = not in_fence
         m = None if in_fence else HEADING.match(line)
-        if m:
+        size = None if in_fence or m else SIZE_LINE.match(line)
+        if size:
+            sections["size estimate"] = [size.group(1)]
+        elif m:
             name = re.sub(r"[*_`:]", "", m.group(1)).strip().lower()
             name = re.sub(r"\s*\(.*\)$", "", name)
             current = ALIASES.get(name, name)
@@ -238,17 +238,14 @@ def lint(title: str, body: str, kind: str, s: Settings, stage: str = "ready") ->
     # Required sections
     if draft:
         required = ["problem"] + (BUG_SECTIONS if kind == "bug" else [])
-        # Optional sections left empty (e.g. "_No response_" from a form) are ignored.
-        sec = {k: v for k, v in sec.items() if k in required or not is_empty(v)}
     else:
         required = COMMON_SECTIONS + (BUG_SECTIONS if kind == "bug" else [])
-        if not s.require_evidence:
-            required = [r for r in required if r != "evidence"]
+    sec = {k: v for k, v in sec.items() if k in required or not is_empty(v)}
     for name in required:
         if name not in sec:
             fails.append(f"missing section: '{name.title()}'")
         elif is_empty(sec[name]):
-            fails.append(f"section '{name.title()}' is empty (write 'None' if there is nothing)")
+            fails.append(f"section '{name.title()}' is empty")
 
     # Problem
     if (p := sec.get("problem")) and not is_empty(p):
@@ -260,7 +257,7 @@ def lint(title: str, body: str, kind: str, s: Settings, stage: str = "ready") ->
 
     # Evidence
     e = sec.get("evidence")
-    if not draft and s.require_evidence and e and not is_empty(e) and not CODE_REF.search(e):
+    if not draft and s.require_evidence and e and not is_none(e) and not CODE_REF.search(e):
         fails.append("Evidence has no file:line reference or link")
 
     # Acceptance criteria

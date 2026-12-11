@@ -51,12 +51,13 @@ def test_good_file_is_ready(run_tool, tmp_path, monkeypatch):
 def test_bad_file_lists_each_failure(run_tool, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     body = GOOD.replace("None found.", "_No response_").replace("~240 lines", "small")
+    body = body.replace("## Problem", "## Problem\n_No response_\n\n## Was the problem")
     r = run_tool("issue-lint", "--file", write(tmp_path / "d.md", body), "--type", "bug")
     assert r.returncode == 1
     lines = r.stdout.splitlines()
     assert lines[0].endswith("d.md (bug): NOT READY")
     assert "FAIL: missing section: 'Steps To Reproduce'" in lines
-    assert "FAIL: section 'Related' is empty (write 'None' if there is nothing)" in lines
+    assert "FAIL: section 'Problem' is empty" in lines
     assert "FAIL: Size estimate must state a total like '~180 lines'" in lines
 
 

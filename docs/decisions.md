@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## A shorter issue: the core always, the rest only when it says something
+
+Dry run 1, gap 1 (`docs/dry-runs.md`), as agreed with the owner: length follows the problem,
+and the reviewer must not be primed. The Bug form and issue-lint disagreed (a form filled as
+given couldn't reach `ready`), and the lead's rewrites were long, with Evidence naming the
+cause and the fix.
+- issue-lint requires Problem, Acceptance criteria and a size; for bugs also Steps to
+  reproduce, Expected and Actual. The size is one line, `Size: ~N lines` (a `Size estimate`
+  heading still works; `agt routine` reads either through `parse_sections`).
+- Out of scope, Open questions, Evidence and Notes are optional; empty ones (an unfilled form
+  field) are ignored. Assumptions and Related become Notes (old headings still map there).
+  Open questions still gate `ready`; Evidence, when present, still needs a source.
+- The forms ask only for the core (bug: Problem, Steps, Expected, Actual; feature: Problem),
+  plus optional Notes; the lead adds criteria and the size in triage.
+- draft-issue: Evidence is symptoms and sources, never cause or fix; no "None" sections.
+  Whether a body diagnoses can't be linted: it is the skill's rule.
+- This changes the legacy issue-lint contract on purpose; its tests were updated with it.
+
 ## run-checks --test for test-first
 
 Dry run 1, gap 4 (`docs/dry-runs.md`): `run-checks` only ran the full suite, so to watch a new

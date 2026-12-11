@@ -35,7 +35,7 @@
 	# maxProblemSentences = 3
 	# maxTitle = 72
 	# requireGivenWhenThen = true
-	# requireEvidence = true
+	# requireEvidence = true      # an Evidence section, when present, cites file:line or a link
 	# vagueWord = synergy           # add a word to the banned list (repeatable)
 	# allowWord = simple            # remove a word from the banned list (repeatable)
 
