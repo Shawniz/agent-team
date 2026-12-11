@@ -11,6 +11,23 @@ resolution (`git show --remerge-diff`, git 2.36+), keeps the approved round, and
 verdict `update of <sha>`; the handoff doesn't count it as a round. After changes were
 requested, or with any other commit, it's a full review. The approval is still a fresh one
 on the new SHA, as the ruleset requires.
+## Merge conflicts go back to the PR's engineer
+
+For several engineers at once (the owner's aim: up to ~10). Overlapping files are normal in a
+team; the cost to keep low is who resolves a conflict and how much review it costs.
+- **Detect:** `agt watch` raises `pr-conflict` when GitHub says an open, non-draft PR can't
+  merge (`mergeable: false`), once per head SHA. Only `GET /pulls/<n>` carries `mergeable`
+  (the list doesn't); ETag makes an unchanged PR free. GitHub computes it after the base
+  moves, so it can take a poll or two.
+- **Resolve:** the lead sends it to the PR's engineer (`agt launch engineer <N> update`).
+  The engineer merges the base in, never rebases: no force-push, and the merge commit lets
+  the reviewer see exactly how each conflict was resolved (`git show --remerge-diff`, git
+  2.36+). Changes that can't both hold go to the lead, not a side picked silently.
+- **Not chosen:** requiring branches to be up to date before merge. With N open PRs, every
+  merge makes the other N-1 stale, each needing an update, checks and a re-review. Changes
+  that merge cleanly but break together are left to CI on the base (a later step), or a
+  merge queue.
+- Next: the reviewer reviews only the resolution of an update and it doesn't use a round.
 
 ## Skills locate agent-team with `realpath`, never by searching
 

@@ -179,6 +179,7 @@ Engineer's workflow. Required changes:
 - Replace every "ask the human" with the actual owner (lead, or owner via the lead's escalation).
 - Run all GitHub actions via `agt as engineer -- ...`.
 - `pr-feedback` mode handles reviewer findings and the owner's PR comments: fix blocking ones (the owner's count as blocking), reply on suggestions, push, request re-review.
+- `update` mode handles a PR that conflicts with its base after another merged: merge the base in (never rebase), resolve so both changes hold, run checks, push; changes that can't both hold go to the lead.
 - Wait for CI with `gh pr checks --watch --interval 30`: the session stays to fix a failure in context, and holds its slot only while CI runs.
 - Deliver ends with the PR ready for review, not "wait for the human".
 
@@ -194,7 +195,7 @@ Handbook: principles only (small PRs; issue precision; tests prove criteria; no 
 ## 7. Orchestration
 
 ### 7.1 Watcher (`agt watch`)
-Polls every `watch.interval` seconds, ETag-conditional. Watches: issues labelled `needs-triage`; `ready` issues without a claim; PRs needing review (new SHA without a review on it); submitted reviews; completed check suites; `needs-owner` items the owner has answered (comment by the owner or label removed); the owner's comments and reviews on a PR. Writes each change as a JSON event to a local queue (`~/.local/state/agt/<repo>/events/`), dedupes, and wakes the lead only when the queue is non-empty (**VERIFY** the best way to run a headless Claude session with a skill). State survives restarts and laptop sleep; on wake it catches up rather than replaying everything.
+Polls every `watch.interval` seconds, ETag-conditional. Watches: issues labelled `needs-triage`; `ready` issues without a claim; PRs needing review (new SHA without a review on it); submitted reviews; completed check suites; open PRs that conflict with their base (`pr-conflict`, once per head SHA); `needs-owner` items the owner has answered (comment by the owner or label removed); the owner's comments and reviews on a PR. Writes each change as a JSON event to a local queue (`~/.local/state/agt/<repo>/events/`), dedupes, and wakes the lead only when the queue is non-empty (**VERIFY** the best way to run a headless Claude session with a skill). State survives restarts and laptop sleep; on wake it catches up rather than replaying everything.
 
 ### 7.2 Claim lock
 `agt claim` adds `in-progress:<engineer>` to the issue (fails if any `in-progress:*` exists). `agt release` removes it when the PR merges/closes or work is abandoned. **VERIFY** whether issues can be assigned to an App's bot user; labels are the default either way.
