@@ -7,6 +7,8 @@ description: "Write or improve a GitHub issue to the team's ready standard: evid
 
 Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`, and the issue-lint workflow labels it `ready`) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the issue. It never designs or builds.
 
+**agent-team** is the checkout this skill is in: `realpath <this skill's folder>/../../..` (the folder is a link; `realpath` follows it). Read the agent-team files named here from it; never search for them (`find ~` walks other apps' data and makes macOS prompt the owner).
+
 It is the lead's skill: what the lead may decide, and what goes to the owner, is in the lead role (`team/roles/lead.md` in agent-team). Every GitHub write runs as the lead's bot, `agt as lead -- <command>`.
 
 The aim is an issue that is right first time: precise enough that two engineers would build the same thing and agree on when it's done, and small enough to become one readable PR. A good draft needs no later scoping step.

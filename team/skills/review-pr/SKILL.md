@@ -7,6 +7,8 @@ description: "Review one revision of a pull request independently, against its i
 
 Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`, and the issue-lint workflow labels it `ready`) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is the verdict on one revision; it reports findings and changes no code.
 
+**agent-team** is the checkout this skill is in: `realpath <this skill's folder>/../../..` (the folder is a link; `realpath` follows it). Read the agent-team files named here from it; never search for them (`find ~` walks other apps' data and makes macOS prompt the owner).
+
 Decision rights, independence and the round limit are in the reviewer role (`team/roles/reviewer.md` in agent-team). Problems with the issue itself, and disputes about your findings, go to the lead (`team/roles/lead.md`).
 
 Usage: `review-pr <PR>`, run from a checkout of the project (the launcher starts you in one), so `.agentconfig` is readable.

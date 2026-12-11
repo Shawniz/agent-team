@@ -7,7 +7,9 @@ description: "Run the team's loop as tech lead: triage new issues, delegate read
 
 Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`, and the issue-lint workflow labels it `ready`) → **work-issue** (the engineer builds it) → **review-pr** (the reviewer reviews it) → `agt handoff` (the owner decides the merge). This skill's one job is moving work through that pipeline and making the decisions in it.
 
-Decision rights and the escalation tests are in the lead role (`team/roles/lead.md` in agent-team). Each decision you make is recorded as the handbook says (*Leave a record*).
+**agent-team** is the checkout this skill is in: `realpath <this skill's folder>/../../..` (the folder is a link; `realpath` follows it). Read the agent-team files named here from it; never search for them (`find ~` walks other apps' data and makes macOS prompt the owner).
+
+Decision rights and the escalation tests are in the lead role (`team/roles/lead.md` in agent-team). Each decision you make is recorded as the handbook says (`team/handbook.md`, *Leave a record*).
 
 **Escalate when you see it.** Whenever a decision that meets an escalation test is open (in triage, a plan, a PR, a review), `agt escalate` it then, on the item the work is waiting on: the issue until a PR exists, the PR after. Never defer it to the handoff, and never decide it yourself because work has already started. `agt launch` refuses items labelled `needs-owner`, so the work waits for the answer (section 7).
 

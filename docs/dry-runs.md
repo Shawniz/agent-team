@@ -48,9 +48,11 @@ by the role SPEC 4 gives it.
      `ready`); Evidence (symptoms and sources, no diagnosis); Notes (assumptions, related).
    - The human form asks only for the core; the lead fills the rest in triage.
 2. **macOS "Terminal would like to access data from other apps" prompt** during the first
-   lead session. The owner denied it; the run was unaffected. The source is not identified:
-   lead results keep only the final message. **VERIFY** which tool call reads another app's
-   container, and whether sessions should log their tool calls.
+   lead session. The owner denied it; the run was unaffected. Found later in the sessions'
+   transcripts (`~/.claude/projects/<project>/*.jsonl`): the lead ran `find ~ -path
+   '*team/roles/lead.md'` and `find ~ -path '*tools/agt/templates/issue.md'` to locate files
+   the skills name only as "in agent-team"; walking `~` reaches `~/Library/Containers`. Seen
+   again in the #34 run. Fix (#62): each skill says where agent-team is.
 3. **Reviewer worktree left behind:** `agent-team-sandbox-review-21` remained after the
    review and the merge. The engineer's worktree was removed. Fix: the launcher or the
    lead's pr-closed step removes review worktrees.
@@ -276,6 +278,58 @@ review worktree for #33` (gap 3's fix, live).
     0.1.9 failed: setup commits to `main`, and its own ruleset requires a PR. Fix: report
     blocked files, and `agt setup --files` writes them into a checkout for an ordinary PR.
 
+## Issue #34 on 0.1.10: gaps 19-24
+
+After 0.1.10 (gaps 17, 18) `agt doctor` on the sandbox reported the bug and feature forms
+`differs`; `agt setup` reported both blocked by the branch rules (gap 18's fix, live). The
+owner filed #34 ("Issue forms are out of date with agt 0.1.10") as a routine run.
+
+| Time (UTC) | Who | What happened |
+|---|---|---|
+| 12:11 | owner | Filed #34 (`needs-triage`). |
+| 12:13 | lead | Triaged to `ready`. One criterion: `agt doctor` on the PR branch prints `ok` (gap 19). |
+| 12:16 | lead | Launched eng-1 on #34. |
+| 12:16 | engineer | Plan to the lead: `.github/*` is protected, so not routine; run `agt setup --files`. |
+| 12:18 | lead | Approved the plan; told the engineer the ruleset `differs` lines are out of scope (gap 22). |
+| 12:20 | engineer | To the lead: doctor reads the default branch, so the criterion can't be met on a branch; proposed the rerun of `agt setup --files` (`unchanged`) as the evidence. |
+| 12:21 | lead | Agreed; amended the criterion and added one for `agt doctor` on `main` after merge. |
+| 12:21 | engineer | PR #35 (+8/−25), only the two forms. |
+| 12:23 | reviewer | Approved `43ca7fb`, round 1, no findings. |
+| 12:25 | lead | `agt handoff 35` refused: the after-merge criterion was unticked. Moved it to Notes in #34 and asked "@eng-1" to update the PR body (gaps 19, 23). |
+| 12:26 | engineer | PR body updated, no new commit; the approval stood. |
+| 12:28 | lead | Handed off (gaps 20, 21). |
+| 12:44 | owner | Merged #35. |
+| 12:45 | lead | `pr-closed`: released #34's claim. Didn't run the after-merge `agt doctor` it had promised (gap 24). The owner's `agt doctor` on `main`: clean. |
+
+Result: **passed**, with one extra lead/engineer round. The forms update went through an
+issue and PR with `agt setup --files`, as gap 18 meant it to.
+
+### Gaps
+
+19. **A criterion only true after merge.** Triage wrote "`agt doctor` prints `ok`", but
+    doctor reads the default branch; the engineer could never tick it and `agt handoff`
+    refused the PR. Fix (#56): draft-issue requires criteria checkable on the PR branch; an
+    after-merge check goes in Notes with who runs it (dropped in #58).
+20. **The handoff hides a failing check.** It lists only the required checks; the failing,
+    non-required `pr-checks / protected-paths` (the `.github/*` change the lead approved)
+    showed on the PR unexplained, and the lead's plan approval wasn't in the handoff.
+    Left as is: that check is a flag for the lead, who had approved the change; the
+    handoff is for the owner and stays to what the merge decision needs.
+21. **The handoff cuts the criteria.** Each criterion is shown to its first line ("I reran
+    `agt setup --files` on this branch:"); the evidence in the code block below it is lost.
+    Fix (#59): work-issue puts each criterion and its test on the checkbox line; longer
+    evidence goes indented below.
+22. **`agt doctor` as a bot reports the rulesets `differs`.** Run in the engineer's worktree
+    it printed `differs` for both rulesets; the owner's run printed `ok`. The lead called
+    it owner configuration and moved on. Cause (verified): GitHub leaves `bypass_actors`
+    out for a token without repo admin. Fix (#60): doctor says they weren't visible.
+23. **The lead @-mentioned "eng-1".** An engineer name, not a GitHub login: it would notify
+    whoever owns that account. Fix (#59): a handbook line.
+24. **The lead promised an after-merge check.** On `pr-closed` it released the claim but
+    didn't run the `agt doctor` on `main` it had said it would. Not a missing lead step: the
+    owner merges, and the pre-merge stand-in already made the same comparison. Fix (#58):
+    draft-issue promises no after-merge checks.
+
 ## Open after phase 8
 
 Gaps 1 (form vs issue-lint, template trim), 2 (macOS "access data from other apps" prompt,
@@ -283,5 +337,5 @@ VERIFY), 3 (reviewer worktree left behind), 4 (`run-checks --test`), 8 (review r
 the lead's ruling or the owner's feedback), 10 (engineer idles on `gh pr checks --watch`)
 and 16 (duplicate reviewer launch; stale queued launches). 14 and 15 were fixed in #49.
 Since then: 8 and 16 fixed in #51, 3 and 10 in #52, 4 in #53, 1 in #54, 17 and 18 in the
-PR after the #32 trace. Open: 2 (the owner's VERIFY). Each gets its own PR; auto-merge for routine work stays a
+PR after the #32 trace (#55). 2 fixed in #62. 19 fixed in #56, 21 and 23 in #59, 22 in #60, 24 in #58; 20 left as is. Auto-merge for routine work stays a
 follow-up (run 1).
