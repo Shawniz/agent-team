@@ -307,7 +307,7 @@ issue and PR with `agt setup --files`, as gap 18 meant it to.
 19. **A criterion only true after merge.** Triage wrote "`agt doctor` prints `ok`", but
     doctor reads the default branch; the engineer could never tick it and `agt handoff`
     refused the PR. Fix (#56): draft-issue requires criteria checkable on the PR branch; an
-    after-merge check goes in Notes with who runs it.
+    after-merge check goes in Notes with who runs it (dropped in #58).
 20. **The handoff hides a failing check.** It lists only the required checks; the failing,
     non-required `pr-checks / protected-paths` (the `.github/*` change the lead approved)
     showed on the PR unexplained, and the lead's plan approval wasn't in the handoff.
@@ -319,9 +319,10 @@ issue and PR with `agt setup --files`, as gap 18 meant it to.
     bypass actors, so doctor should say it can't check, not `differs`.
 23. **The lead @-mentioned "eng-1".** An engineer name, not a GitHub login: it would notify
     whoever owns that account.
-24. **The lead forgot its after-merge check.** On `pr-closed` it released the claim but
-    didn't run the Notes check it had said it would. Gap 19's Notes check needs the lead's
-    `pr-closed` step to read the closed issue's Notes and run what is theirs.
+24. **The lead promised an after-merge check.** On `pr-closed` it released the claim but
+    didn't run the `agt doctor` on `main` it had said it would. Not a missing lead step: the
+    owner merges, and the pre-merge stand-in already made the same comparison. Fix (#58):
+    draft-issue promises no after-merge checks.
 
 ## Open after phase 8
 
@@ -330,5 +331,5 @@ VERIFY), 3 (reviewer worktree left behind), 4 (`run-checks --test`), 8 (review r
 the lead's ruling or the owner's feedback), 10 (engineer idles on `gh pr checks --watch`)
 and 16 (duplicate reviewer launch; stale queued launches). 14 and 15 were fixed in #49.
 Since then: 8 and 16 fixed in #51, 3 and 10 in #52, 4 in #53, 1 in #54, 17 and 18 in the
-PR after the #32 trace (#55). Open: 2 (the owner's VERIFY), 20-24; 19 fixed in #56. Each gets its own PR; auto-merge for routine work stays a
+PR after the #32 trace (#55). Open: 2 (the owner's VERIFY), 20-23; 19 fixed in #56, 24 in #58. Each gets its own PR; auto-merge for routine work stays a
 follow-up (run 1).
