@@ -81,10 +81,12 @@ def matches(have: dict, want: dict) -> bool:
     """True if `have` (as GitHub returns it) enforces exactly `want`.
 
     GitHub adds defaults to rule parameters, so only the parameters we set are compared.
+    GitHub leaves out bypass_actors for a token without repo admin (the bots); they are
+    compared only when present, and the caller reports that they weren't seen.
     """
     if any(have.get(k) != want[k] for k in ("target", "enforcement", "conditions")):
         return False
-    if have.get("bypass_actors") != want["bypass_actors"]:
+    if "bypass_actors" in have and have["bypass_actors"] != want["bypass_actors"]:
         return False
     have_rules = {r["type"]: r.get("parameters", {}) for r in have["rules"]}
     want_rules = {r["type"]: r.get("parameters", {}) for r in want["rules"]}
@@ -114,8 +116,8 @@ def ensure_rulesets(
             state = "created"
             if apply:
                 gh.post(path, want)
-        elif matches(gh.get(f"{path}/{rid}"), want):
-            state = "unchanged"
+        elif matches(have := gh.get(f"{path}/{rid}"), want):
+            state = "unchanged" if "bypass_actors" in have else "unseen"
         else:
             state = "updated"
             if apply:
