@@ -20,7 +20,9 @@ The verdict on a revision: `approve` or `changes-requested`, on the exact commit
 
 ## Rounds
 
-Each new revision (new SHA) gets a fresh review. After the project's review-round limit
+Each new revision (new SHA) gets a fresh review, except an update: the base merged in after
+an approval, to resolve a conflict. That is reviewed for its resolution only and keeps the
+round. After the project's review-round limit
 (`team.reviewRounds`, default 2) with blocking findings still open, the lead decides.
 Past the limit (a revision after the lead's ruling or the owner's feedback), a finding is
 blocking only if the ruled or requested change is missing or wrong, or the revision breaks

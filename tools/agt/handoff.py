@@ -171,7 +171,7 @@ def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
         issues=[f"{r}#{n}" for r, n in closing_refs(body, repo)],
         approved=_approved(gh.paginate(f"/repos/{repo}/pulls/{number}/reviews"), sha),
         verdict=on_head[-1] if on_head else None,
-        rounds=len(verdicts),
+        rounds=sum(1 for v in verdicts if ": update of " not in v),  # an update is no round
         checks=_checks(gh, repo, base, sha),
         criteria=criteria(body),
         suggestions=suggestions(gh.paginate(f"/repos/{repo}/pulls/{number}/comments"), sha),
