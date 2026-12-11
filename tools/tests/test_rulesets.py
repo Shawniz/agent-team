@@ -151,3 +151,29 @@ def test_review_needs_an_approval_of_the_last_push_by_someone_else():
     rule = next(r for r in REVIEW["rules"] if r["type"] == "pull_request")
     assert rule["parameters"]["require_last_push_approval"] is True
     assert rule["parameters"]["dismiss_stale_reviews_on_push"] is True
+
+
+def without_bypass(ruleset: dict) -> dict:
+    """What GitHub sends a token without repo admin (the bots): no bypass_actors."""
+    return {k: v for k, v in ruleset.items() if k != "bypass_actors"}
+
+
+def test_check_mode_says_bypass_actors_were_not_visible(api, gh, capsys):
+    listed = [without_bypass(as_github_returns(r, i)) for i, r in ((1, REVIEW), (2, OWNER))]
+    api.on(LIST, Reply(body=listed))
+    api.on(f"GET {RS}/1", Reply(body=listed[0]))
+    api.on(f"GET {RS}/2", Reply(body=listed[1]))
+    assert rulesets.ensure_rulesets(gh, "o/r", apply=False) is True
+    assert writes(api) == []
+    unseen = "ok, except bypass actors (only an admin can see them)"
+    assert capsys.readouterr().out == (
+        f"ruleset agt: review: {unseen}\nruleset agt: only the owner merges: {unseen}\n"
+    )
+
+
+def test_drift_is_still_reported_when_bypass_actors_are_not_visible(api, gh, capsys):
+    drifted = without_bypass(as_github_returns(OWNER, 2)) | {"enforcement": "disabled"}
+    api.on(LIST, Reply(body=[drifted]))
+    api.on(f"GET {RS}/2", Reply(body=drifted))
+    assert rulesets.ensure_rulesets(gh, "o/r", apply=False) is False
+    assert "ruleset agt: only the owner merges: differs\n" in capsys.readouterr().out
