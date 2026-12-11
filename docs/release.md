@@ -11,9 +11,15 @@ mismatch `agt` prints the install command for the pin: `@v<pin>`. So each releas
 The reusable workflows (`.github/workflows/`) are called at the same refs, so a project's
 stubs pin `@vX.Y` like its `.agentconfig`.
 
+## When
+
+Release when merged changes should reach agents and projects (skills and workflows come from
+the installed release, not `main`): usually before a run that tests them, or once a batch of
+fixes is in. Ordinary PRs don't touch the version; the release is its own small PR.
+
 ## Steps
 
-1. In a PR: set `version` in `tools/pyproject.toml` to `X.Y.Z`, run `uv lock`, and note what
+1. In a release PR: set `version` in `tools/pyproject.toml` to `X.Y.Z`, run `uv lock`, and note what
    changed in the PR body. A new `X.Y` means a project must change its pin to get it, so bump
    `Y` only for changes projects must opt in to (new required config, changed behaviour).
 2. After the owner merges it, tag the merge commit on `main`:
