@@ -72,6 +72,27 @@ None
 #88 (same encoder, different field)
 """
 
+CORE_BUG = """\
+## Problem
+Saving a profile with an emoji in the name returns a 500.
+
+## Steps to reproduce
+1. Set the display name to `Ana 🚀`.
+2. Click Save.
+
+## Expected
+Profile saves and shows the new name.
+
+## Actual
+HTTP 500, `UnicodeEncodeError` in the log.
+
+## Acceptance criteria
+- [ ] Given a display name containing emoji, when the user saves, \
+then the name is stored and shown unchanged.
+
+Size: ~40 lines (tests included)
+"""
+
 S = il.Settings()
 
 
@@ -91,14 +112,25 @@ class Ready(unittest.TestCase):
 
 class Structure(unittest.TestCase):
     def test_missing_section(self):
-        body = GOOD_FEATURE.replace("## Assumptions", "## Notes")
-        self.assertIn("missing section: 'Assumptions'", il.lint("t", body, "feature", S))
+        body = GOOD_FEATURE.replace("## Acceptance criteria", "## Ideas")
+        self.assertIn("missing section: 'Acceptance Criteria'", il.lint("t", body, "feature", S))
 
-    def test_empty_form_field(self):
+    def test_only_the_core_is_required(self):
+        self.assertEqual(il.lint("Profile save 500s on emoji names", CORE_BUG, "bug", S), [])
+        feature = CORE_BUG.split("## Steps")[0] + CORE_BUG[CORE_BUG.index("## Acceptance") :]
+        self.assertEqual(il.lint("t", feature, "feature", S), [])
+
+    def test_size_is_required(self):
+        body = CORE_BUG.replace("Size: ~40 lines (tests included)\n", "")
+        self.assertIn("missing section: 'Size Estimate'", il.lint("t", body, "bug", S))
+
+    def test_empty_optional_form_fields_are_ignored(self):
         body = GOOD_FEATURE.replace("XLSX exports.", "_No response_")
-        self.assertTrue(
-            any("'Out Of Scope' is empty" in f for f in il.lint("t", body, "feature", S))
-        )
+        self.assertEqual(il.lint("t", body, "feature", S), [])
+
+    def test_an_empty_required_section_fails(self):
+        body = CORE_BUG.replace("HTTP 500, `UnicodeEncodeError` in the log.", "_No response_")
+        self.assertIn("section 'Actual' is empty", il.lint("t", body, "bug", S))
 
     def test_bug_needs_repro_sections(self):
         fails = il.lint("t", GOOD_FEATURE, "bug", S)
@@ -190,6 +222,18 @@ class Readiness(unittest.TestCase):
     def test_size_needs_number(self):
         body = GOOD_BUG.replace("~40 lines", "small")
         self.assertTrue(any("~180 lines" in f for f in il.lint("t", body, "bug", S)))
+
+    def test_size_line_is_the_size_estimate(self):
+        for line in ("Size: ~40 lines", "**Size:** ~40 lines", "Size estimate: ~40 lines"):
+            body = f"## Problem\nX is broken.\n\n{line}\n"
+            self.assertEqual(il.parse_sections(body)["size estimate"], "~40 lines")
+            self.assertEqual(il.parse_sections(body)["problem"], "X is broken.")
+        fenced = "## Problem\nX.\n```\nSize: ~40 lines\n```\n"
+        self.assertNotIn("size estimate", il.parse_sections(fenced))
+
+    def test_size_line_over_budget(self):
+        body = CORE_BUG.replace("~40 lines", "~650 lines")
+        self.assertTrue(any("over the 500-line" in f for f in il.lint("t", body, "bug", S)))
 
     def test_size_over_budget(self):
         body = GOOD_BUG.replace("~40 lines", "~650 lines")

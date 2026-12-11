@@ -31,9 +31,10 @@ Every run ends with one outcome per issue:
 ## Rules
 
 - **One problem per issue.** Several problems become several issues; say so.
-- **Problem, not solution.** A suggested solution is one line under Evidence (`Suggested by <who>: ...`), never the goal.
+- **Problem, not solution.** A suggested solution is one line under Notes (`Suggested by <who>: ...`), never the goal.
+- **Symptoms, not diagnosis.** Evidence says what happens and where; it never names the cause or the fix. The design is the engineer's, and the reviewer forms its own approach from the issue: a diagnosis in it decides both.
 - **Don't invent.** Never make up criteria, numbers, steps or causes. What only the reporter knows or only the owner can decide becomes an open question.
-- **Short.** Title at most 72 characters, saying what is wrong or missing ("Profile save returns 500 for emoji names", not "Bug in profile"). Problem at most 3 sentences.
+- **Short.** Title at most 72 characters, saying what is wrong or missing ("Profile save returns 500 for emoji names", not "Bug in profile"). Problem at most 3 sentences. Length follows the problem: a small fix is a few lines. Out of scope, Open questions, Evidence and Notes appear only when they have something to say; never write "None".
 - Drafts go in **DRAFTS** = `$(git rev-parse --git-dir)/drafts` (`mkdir -p` it). Git never tracks or shows it, so no files are left in the working tree.
 
 ## 1. Gather
@@ -46,14 +47,14 @@ Record the commit you are working against: `git rev-parse --short origin/HEAD`.
 
 ## 2. Duplicates
 
-Search with 2-3 different keyword sets: `gh issue list --state all --search "<keywords>"` and `gh pr list --state all --search "<keywords>"`. A true duplicate of an open issue (same problem, same expected outcome) → **DUPLICATE**: go to step 8. Anything related goes in **Related** with one line on how.
+Search with 2-3 different keyword sets: `gh issue list --state all --search "<keywords>"` and `gh pr list --state all --search "<keywords>"`. A true duplicate of an open issue (same problem, same expected outcome) → **DUPLICATE**: go to step 8. Anything related goes in **Notes** with one line on how.
 
 ## 3. Evidence
 
-- Every claim about current behaviour goes in **Evidence** with a `file:line` reference at the recorded commit, or a link (log, dashboard, error tracker), or its source ("Reported by <who> in <where>", "Found in PR #<N>"). No source means it's an assumption, not evidence.
+- Every claim about current behaviour goes in **Evidence** with a `file:line` reference at the recorded commit, or a link (log, dashboard, error tracker), or its source ("Reported by <who> in <where>", "Found in PR #<N>"). No source means it's an assumption, not evidence. Cite where the symptom shows (the failing command, the line that raises), not the line you'd change.
 - **Bugs:** reproduce on current `main` with a test, script or CLI command (never against production or real user data). Record exact numbered steps, expected and actual output (exact error text). If you can't reproduce it, that's **NEEDS INFO**, asking the reporter for what's missing. Delete any scratch files afterwards.
-- **Features:** cite where the change would live and the closest existing feature to copy.
-- **Assumptions:** low-risk inferences go under **Assumptions**, each with its basis. If being wrong would change a criterion, the design or the size, it's an open question instead.
+- **Features:** only what the reader can't find quickly: a request's source, a constraint. Not where the change should go.
+- **Assumptions:** low-risk inferences go under **Notes**, each with its basis. If being wrong would change a criterion, the design or the size, it's an open question instead.
 
 ## 4. Problem and acceptance criteria
 
@@ -64,7 +65,7 @@ Search with 2-3 different keyword sets: `gh issue list --state all --search "<ke
   - Include the main failure case when there is one (bad input, timeout, permission denied).
   - Each must be checkable by a test; `work-issue` maps every criterion to at least one.
   - Self-check: could two engineers disagree on whether it's met? If yes, rewrite it.
-- **Out of scope:** what this won't do, especially nearby things a reader might expect. "None" if nothing.
+- **Out of scope:** only nearby things a reader might expect this to do. Leave the section out otherwise.
 - In improve mode, keep the reporter's intent. If you narrow, widen or change what they asked for, say so in step 7.
 
 ## 5. Open questions
@@ -75,12 +76,12 @@ Only for facts the reporter must supply and decisions that meet an escalation te
 
 1. Budget: `git config -f .agentconfig --get pr.maxLines` (default 500). Counts added + deleted lines, tests included, lockfiles and generated files excluded.
 2. Anchor: `gh pr list --state merged --search "<area keywords>" --json number,title,additions,deletions --limit 10`. Pick the closest PR and note its size.
-3. Estimate per file, tests included, rounded up: `~<N> lines (tests included): <file> <n>, ... Anchored to: #<PR> (<size> lines).`
+3. Estimate, tests included, rounded up, as one line after the criteria: `Size: ~<N> lines (tests included), like #<PR> (<size> lines)`.
 4. At 80% of the budget or more → **SPLIT**: 2-5 sub-issues, each mergeable on its own and leaving `main` working (use the code's real seams, not feature flags unless the codebase already does), each drafted in full through steps 3-7, each stating its dependency ("after #A" or "independent"). A preparatory refactor that makes the real change small is often the best first one.
 
 ## 7. Draft, lint, present
 
-1. Write the body to `DRAFTS/issue-<slug>.md` from the template. Delete the bug-only sections for features.
+1. Write the body to `DRAFTS/issue-<slug>.md` from the template. Delete the bug-only sections for features, and every optional section with nothing to say.
 2. Run `issue-lint --file <draft> --type <bug|feature> --title "<title>"` and fix until it passes. If the only failures are unresolved open questions, the outcome is NEEDS INFO: then `issue-lint --file <draft> --stage draft ...` must pass instead.
 3. Present on one screen: outcome, title and body, and in improve mode 1-3 lines on what changed from the original and why.
 
