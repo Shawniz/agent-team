@@ -15,6 +15,8 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     review-needed   an open, non-draft PR whose head SHA the reviewer bot hasn't reviewed
     review          a review submitted on an open PR (not the engineer's or the owner's)
     checks-done     every check run on an open PR's head SHA has completed
+    main-red        a check failed on the default branch's head, once per red spell (data:
+                    failed); main-green when it passes again. While red, `agt handoff` holds.
     pr-conflict     an open, non-draft PR can't be merged into its base (GitHub's
                     mergeable is false), once per head SHA; GitHub may need a poll or two
                     to work it out after the base moves
@@ -39,7 +41,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
-from agt import apps, config, events, github, gitutil, launch, revive, state, wake
+from agt import apps, config, events, github, gitutil, handoff, launch, revive, state, wake
 from agt.claim import PREFIX as CLAIM_PREFIX
 from agt.errors import AgtError
 
@@ -81,6 +83,7 @@ class Watcher:
         self.state = state.repo_dir(repo)
         self._clock = clock
         self.cursor = self._load_cursor()
+        self.watch_base = True  # the default branch's checks (main-red / main-green)
 
     def _load_cursor(self) -> dict:
         path = self.state / CURSOR
@@ -132,7 +135,26 @@ class Watcher:
         self.cursor.setdefault("reviews_from", now)  # also for a cursor saved before PR events
         for pr in self.gh.paginate(f"/repos/{self.repo}/pulls?state=open"):
             self._pull(pr)
+        if self.watch_base:
+            self._base()
         self._save()
+
+    def _base(self) -> None:
+        """main-red when the default branch's head has a failed check, main-green after."""
+        base = self.gh.get(f"/repos/{self.repo}")["default_branch"]
+        sha = self.gh.get(f"/repos/{self.repo}/commits/{base}")["sha"]
+        runs = self.gh.get(f"/repos/{self.repo}/commits/{sha}/check-runs?per_page=100")
+        runs = runs["check_runs"]
+        if not runs or any(r["status"] != "completed" for r in runs):
+            return  # not finished: decided at a later poll
+        failed = handoff.failed(runs)
+        url = f"https://github.com/{self.repo}/commit/{sha}"
+        if failed and "base_red" not in self.cursor:
+            self.cursor["base_red"] = sha
+            self._add("main-red", f"main-red:{sha}", 0, {"sha": sha, "url": url, "failed": failed})
+        elif not failed and "base_red" in self.cursor:
+            del self.cursor["base_red"]
+            self._add("main-green", f"main-green:{sha}", 0, {"sha": sha, "url": url})
 
     def _owner_removed_label(self, n: int) -> bool:
         """True if the owner, not the lead applying an answer, last removed `needs-owner`."""

@@ -63,9 +63,11 @@ def make(api):
     def make_watcher():
         etags = state.repo_dir("o/r") / watch.ETAGS
         gh = github.GitHub("t", api_url=api.url, sleep=lambda s: None, etag_file=etags)
-        return watch.Watcher(
+        w = watch.Watcher(
             gh, "o/r", engineer=ENGINEER, reviewer=REVIEWER, owner="o", clock=lambda: 1796724000.0
         )  # 2026-12-08T10:00:00Z
+        w.watch_base = False  # the base branch's checks, unless a test says so
+        return w
 
     return make_watcher
 
@@ -303,8 +305,8 @@ def review(rid, login, state="APPROVED", sha=SHA, at=T1):
     }
 
 
-def run(name, status="completed", conclusion="success"):
-    return {"name": name, "status": status, "conclusion": conclusion}
+def run(name, status="completed", conclusion="success", rid=1):
+    return {"id": rid, "name": name, "status": status, "conclusion": conclusion}
 
 
 def on_pr(api, n, sha=SHA, reviews=(), runs=(), mergeable=True):
@@ -444,3 +446,58 @@ def test_a_pr_merged_or_closed_is_an_event(api, make):
     api.on(comments_since(T0), Reply(body=[]))
     w.poll()
     assert removed == [12, 13]  # once
+
+
+REPO = "GET /repos/o/r"
+MAIN = "GET /repos/o/r/commits/main"
+
+
+def on_main(api, sha, runs):
+    api.on(REPO, Reply(body={"default_branch": "main"}))
+    api.on(MAIN, Reply(body={"sha": sha}))
+    api.on(
+        f"GET /repos/o/r/commits/{sha}/check-runs?per_page=100",
+        Reply(body={"total_count": len(runs), "check_runs": list(runs)}),
+    )
+
+
+def poll_main(api, make, w=None):
+    api.on(OPEN, Reply(body=[]))
+    api.on(since("issues", T0), Reply(body=[]))
+    api.on(comments_since(T0), Reply(body=[]))
+    w = w or make()
+    w.watch_base = True
+    w.poll()
+    return w
+
+
+def main_events():
+    return [(e["kind"], e["key"]) for e in events.Queue("o/r").pending() if "main" in e["kind"]]
+
+
+def test_a_failed_check_on_the_base_branch_is_an_event_once(api, make):
+    on_main(api, SHA, [run("ci / test", conclusion="failure"), run("ci / lint")])
+    w = poll_main(api, make)
+    on_main(api, SHA2, [run("ci / test", conclusion="failure")])  # still red after a merge
+    poll_main(api, make, w)
+    assert main_events() == [("main-red", f"main-red:{SHA}")]
+    red = events.Queue("o/r").pending()[0]
+    assert red["data"]["failed"] == {"ci / test": "failure"}
+
+
+def test_the_base_branch_green_again_is_an_event(api, make):
+    on_main(api, SHA, [run("ci / test", conclusion="failure")])
+    w = poll_main(api, make)
+    on_main(api, SHA2, [run("ci / test")])
+    poll_main(api, make, w)
+    assert main_events() == [("main-red", f"main-red:{SHA}"), ("main-green", f"main-green:{SHA2}")]
+
+
+def test_unfinished_or_passing_checks_on_the_base_are_no_event(api, make):
+    on_main(
+        api, SHA, [run("ci / test", status="in_progress"), run("ci / lint", conclusion="failure")]
+    )
+    w = poll_main(api, make)
+    on_main(api, SHA2, [run("ci / test"), run("ci / lint", conclusion="skipped")])
+    poll_main(api, make, w)
+    assert main_events() == []
