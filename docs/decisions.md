@@ -2,6 +2,13 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## VERIFY: `agt doctor` rulesets as a bot
+
+Gap 22 (`docs/dry-runs.md`, #34 run): `agt doctor` in the engineer's worktree printed
+`differs` for both rulesets; the owner's run on the same `main` printed `ok`. Not yet checked
+which field differs. Likely the bots' token can't read the rulesets' bypass actors, so the
+comparison sees them missing. If so, doctor should say it can't check, not `differs`.
+
 ## Skills from the release; project files updated through a PR
 
 Gaps 17 and 18 (`docs/dry-runs.md`).
