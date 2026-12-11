@@ -11,7 +11,7 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     owner-answered  the owner commented on a needs-owner item, or removed its label
     owner-feedback  the owner commented on a PR (outside needs-owner), or reviewed it (a
                     review-thread reply is a review); not a bare approval
-    pr-closed       a PR was merged or closed (data: merged)
+    pr-closed       a PR was merged or closed (data: merged); its review worktree is removed
     review-needed   an open, non-draft PR whose head SHA the reviewer bot hasn't reviewed
     review          a review submitted on an open PR (not the engineer's or the owner's)
     checks-done     every check run on an open PR's head SHA has completed
@@ -36,7 +36,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
-from agt import apps, config, events, github, gitutil, revive, state, wake
+from agt import apps, config, events, github, gitutil, launch, revive, state, wake
 from agt.claim import PREFIX as CLAIM_PREFIX
 from agt.errors import AgtError
 
@@ -66,12 +66,14 @@ class Watcher:
         reviewer: str,
         owner: str,
         clock: Callable[[], float] = time.time,
+        closed: Callable[[int], None] = lambda n: None,
     ) -> None:
         self.gh = gh
         self.repo = repo
         self.engineer = engineer  # the engineer bot's login
         self.reviewer = reviewer  # the reviewer bot's login
         self.owner = owner
+        self.closed = closed  # run once per closed PR (removes its review worktree)
         self.queue = events.Queue(repo)
         self.state = state.repo_dir(repo)
         self._clock = clock
@@ -95,9 +97,11 @@ class Watcher:
         Path(f.name).replace(self.state / CURSOR)
         self.gh.save_etags()
 
-    def _add(self, kind: str, key: str, number: int, data: dict) -> None:
+    def _add(self, kind: str, key: str, number: int, data: dict) -> bool:
         if self.queue.add(kind, key, number, data):
             print(f"EVENT {kind} #{number} {data.get('url', '')}".rstrip(), flush=True)
+            return True
+        return False
 
     # ------------------------------------------------------------------ poll
 
@@ -144,7 +148,8 @@ class Watcher:
             needs_owner.discard(n)
             if "pull_request" in item:
                 merged = bool(item["pull_request"].get("merged_at"))
-                self._add("pr-closed", f"pr-closed:{n}", n, {**data, "merged": merged})
+                if self._add("pr-closed", f"pr-closed:{n}", n, {**data, "merged": merged}):
+                    self.closed(n)
             return
         if "needs-owner" in labels:
             needs_owner.add(n)
@@ -271,7 +276,9 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
             expires[0] = datetime.fromisoformat(fresh.expires_at)
 
     bots = {role: apps.bot_login(role) for role in ("engineer", "reviewer")}
-    watcher = Watcher(gh, repo, **bots, owner=repo.split("/")[0])
+    here = not args.repo or args.repo == gitutil.github_repo()  # review worktrees are local
+    cleanup = launch.remove_review_worktree if here else (lambda n: None)
+    watcher = Watcher(gh, repo, **bots, owner=repo.split("/")[0], closed=cleanup)
     print(
         f"agt watch: {repo} as {lead.login}, every {interval:g}s, keeping handled events "
         f"{keep / DAY:g} days (Ctrl-C to stop)",
@@ -280,7 +287,7 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
     if args.once:
         watcher.poll()
         return 0
-    if args.repo and args.repo != gitutil.github_repo():
+    if not here:
         raise AgtError("run agt watch from the project's checkout: sessions start from it")
     reviver = revive.Reviver(gh, repo)
     wake_lead: Callable[[], None] = _no_lead

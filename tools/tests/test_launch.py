@@ -364,6 +364,30 @@ def test_a_pr_waiting_on_the_owner_gets_no_reviewer(api, gh, repo, capsys):
     assert starter.calls == [] and entries() == []
 
 
+def test_a_closed_prs_review_worktree_is_removed(api, gh, repo, capsys):
+    sha = push_pr_head(repo)
+    open_pr(api, sha)
+    review(gh, Starter())
+    wt = repo.root / "proj-review-12"
+    assert wt.is_dir()
+    launch.remove_review_worktree(12)
+    assert not wt.exists()
+    assert "REMOVED: review worktree for #12" in capsys.readouterr().out
+    launch.remove_review_worktree(12)  # none left: nothing to do
+    assert capsys.readouterr().out == ""
+
+
+def test_a_review_worktree_with_changes_is_kept(api, gh, repo, capsys):
+    sha = push_pr_head(repo)
+    open_pr(api, sha)
+    review(gh, Starter())
+    wt = repo.root / "proj-review-12"
+    (wt / "notes.txt").write_text("left by the reviewer\n")
+    launch.remove_review_worktree(12)
+    assert wt.is_dir()
+    assert "KEPT: review worktree for #12" in capsys.readouterr().out
+
+
 def test_liveness_checks_the_program_it_launched():
     assert launch.alive(os.getpid(), program="python")
     assert not launch.alive(os.getpid(), program="codex")

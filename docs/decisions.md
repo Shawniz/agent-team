@@ -11,6 +11,18 @@ the project now names its test runner once: optional `check.test`, run by `run-c
 <args>` with the args appended, shell-quoted. Only `--test` takes arguments. The full
 `run-checks` still decides green. Without `check.test`, `--test` errors and work-issue falls
 back to the full suite.
+## Review worktrees removed on close; engineers wait for CI at 30s
+
+Dry run 1 gap 3 and dry run 2 gap 10 (`docs/dry-runs.md`).
+- Gap 3: review worktrees (`<main>-review-<N>`) piled up; only engineers remove theirs
+  (`wt-done`). The reviewer can't remove its own folder, and the lead would have to know the
+  path, so `agt watch` removes it when it first sees the PR closed (`git worktree remove`,
+  never forced: one with changes is kept and reported). Only from the project's checkout.
+- Gap 10: the engineer waited for CI with `--interval 300`, idling up to 5 minutes after CI
+  finished while holding the only engineer slot. Exiting after the push and relaunching on
+  `checks-done` was the other option; rejected because a CI failure is best fixed in the
+  session that wrote the code, and `run-checks` matching CI makes failures rare. The
+  interval is now 30s; the session holds its slot only while CI runs.
 
 ## Review rounds past the limit; one reviewer per head SHA
 

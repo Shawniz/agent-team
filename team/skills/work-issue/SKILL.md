@@ -114,7 +114,7 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
    - **Follow-ups:** out-of-scope problems found, one per line: what's wrong and its evidence (`file:line`, error text). Written so the lead can file them with `draft-issue` without redoing the investigation.
    - **Interventions:** each time the lead or owner stepped in, one line each, tagged `rubber-stamp`, `docs-gap`, `misunderstood-issue`, `real-problem` or `taste`.
    - **Proposed lessons:** from phase 7, if any.
-3. Wait for CI without tight polling: `agt as engineer -- gh pr checks MY_BRANCH --required --watch --interval 300`. If a check fails, reproduce it locally with `run-checks` where possible, fix it, push, and wait again. If CI fails on something `run-checks` passes, say so in the PR: the local and CI checks have drifted.
+3. Wait for CI without tight polling: `agt as engineer -- gh pr checks MY_BRANCH --required --watch --interval 30`. If a check fails, reproduce it locally with `run-checks` where possible, fix it, push, and wait again. If CI fails on something `run-checks` passes, say so in the PR: the local and CI checks have drifted.
 4. Delivery ends here: the PR is ready for review with required checks green. The reviewer picks it up.
 
 ## pr-feedback mode
