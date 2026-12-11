@@ -142,8 +142,8 @@ Port everything in `tools/legacy/` with the same behaviour and exit codes. The l
 | `agt ask-lead <issue-or-pr> --body-file F` | Post an engineer's comment for the lead, starting with the marker `agt watch` wakes the lead for (7.1) |
 | `agt escalate <issue-or-pr> --decision ... --options ... --recommend ...` | Add `needs-owner` and a structured comment; print a terminal notice if interactive |
 | `agt handoff <pr>` | Post the merge-ready summary (section 8) and notify the owner |
-| `agt install` | Link `team/skills/*` into the user's Claude and Codex skill folders (**VERIFY** current folders) and install `wt.sh` sourcing instructions |
-| `agt setup <owner/repo>` | Configure a project idempotently: labels, issue templates, workflow stubs calling the reusable workflows, `.agentconfig` from template, ruleset on default branch (section 9) |
+| `agt install` | Link `team/skills/*` from the installed agt's release (a checkout at its tag) into the user's Claude and Codex skill folders (**VERIFY** current folders) and install `wt.sh` sourcing instructions; `--source` links a working checkout |
+| `agt setup <owner/repo>` | Configure a project idempotently: labels, issue templates, workflow stubs calling the reusable workflows, `.agentconfig` from template, ruleset on default branch (section 9). Once the rules are on, a file update is reported as blocked and goes through a PR: `agt setup --files` writes the files into a checkout |
 | `agt doctor` | Report what's missing or misconfigured (tools, keys, Apps installed, labels, ruleset, version pin) |
 
 ### 5.3 `.agentconfig` additions

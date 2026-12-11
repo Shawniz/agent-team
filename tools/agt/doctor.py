@@ -15,7 +15,7 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
-from agt import apps, github, gitutil, setup, version_check
+from agt import apps, github, gitutil, install, setup, version_check
 from agt.errors import AgtError
 
 TOOLS = ("git", "gh", "claude", "codex")
@@ -102,6 +102,7 @@ def run(
     ok &= tools_ok()
     ok &= pin_ok(gh, repo)
     ok &= apps_ok(repo, apps_config, app_client)
+    ok &= install.skills_ok()
     if ok:
         print("doctor: clean")
         return 0

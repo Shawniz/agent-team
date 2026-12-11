@@ -1,12 +1,15 @@
 """setup: configure a project repo for the team, idempotently (SPEC 9).
 
     agt setup <owner/repo>
+    agt setup --files
 
 Each step reports created / updated / unchanged; running it again changes nothing.
 Steps: labels; files committed to the default branch: the issue forms (kept in step with
 agt's templates), .agentconfig (pinned to this agt; never overwritten) and the workflow stubs
 (calling agent-team's reusable workflows at the project's pin); then the rulesets
-(agt.rulesets). Rulesets come last: once they're on, the branch takes no direct commits.
+(agt.rulesets). Rulesets come last: once they're on, the branch takes no direct commits, so
+a later file update is reported as blocked (exit 1) and goes through a PR instead:
+`agt setup --files` writes the same files into the current checkout, to commit on a branch.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from importlib.resources import files
 from pathlib import Path
 from urllib.parse import quote
 
-from agt import config, github, rulesets, version_check
+from agt import config, github, gitutil, rulesets, version_check
 from agt.errors import AgtError
 from agt.steps import report
 
@@ -149,8 +152,35 @@ def ensure_file(
     else:
         state = "updated"
         if apply:
-            gh.put(url, {"message": f"agt setup: update {path}", **body, "sha": have["sha"]})
+            try:
+                gh.put(url, {"message": f"agt setup: update {path}", **body, "sha": have["sha"]})
+            except github.GitHubError as e:
+                if e.status != 409 or "rule violation" not in str(e).lower():
+                    raise
+                state = "blocked"
     return report(f"file {path}", state, apply)
+
+
+def write_files(root: Path) -> bool:
+    """`agt setup --files`: write the project files into the checkout at `root`."""
+    local = root / ".agentconfig"
+    values = config.read(local, "agt.version") if local.is_file() else None
+    pin = values[-1].strip() if values else installed_pin()
+    for path, template, overwrite in FILES:
+        target, text = root / path, file_content(template, pin)
+        if not target.exists():
+            state = "created"
+        elif target.read_text() == text:
+            state = "unchanged"
+        elif not overwrite:
+            state = "kept"
+        else:
+            state = "updated"
+        if state in ("created", "updated"):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text)
+        report(f"file {path}", state, True)
+    return True
 
 
 def run(gh: github.GitHub, repo: str, *, apply: bool = True) -> bool:
@@ -177,9 +207,16 @@ def run(gh: github.GitHub, repo: str, *, apply: bool = True) -> bool:
 
 def main(argv: list[str], prog: str = "agt setup") -> int:
     parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
-    parser.add_argument("repo", help="the project repo, as owner/name")
+    parser.add_argument("repo", nargs="?", help="the project repo, as owner/name")
+    parser.add_argument(
+        "--files", action="store_true", help="write the project files into this checkout"
+    )
     args = parser.parse_args(argv)
-    if not REPO_ARG.fullmatch(args.repo):
+    if args.files:
+        if args.repo:
+            parser.error("--files writes into the current checkout; give no repo")
+        write_files(gitutil.toplevel())
+        return 0
+    if args.repo is None or not REPO_ARG.fullmatch(args.repo):
         parser.error(f"repo must be owner/name, not {args.repo!r}")
-    run(github.GitHub(github.token()), args.repo)
-    return 0
+    return 0 if run(github.GitHub(github.token()), args.repo) else 1
