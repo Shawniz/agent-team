@@ -216,11 +216,54 @@ VERIFY in `docs/decisions.md`.
     changes-requested review on an open PR; the lead launches the engineer in `pr-feedback`
     mode and the PR goes through review again.
 
+## Run 3 follow-up: gaps 14 and 15 re-test
+
+Fixes: gaps 14 and 15 (#49), released as 0.1.6. #29 was merged before the release, so the
+owner's "do this" there was never picked up; instead the owner filed the lost suggestion as
+#30 ("Age tests in test_cli.py fail when a run takes a minute or more").
+
+| Time (UTC) | Who | What happened |
+|---|---|---|
+| 23:44 | lead | Triaged #30 to `ready`. |
+| 23:47 | lead | Launched eng-1 on #30. |
+| 23:49 | engineer | PR #31 (+38/−21): the CLI's clock pinned in the tests. |
+| 23:50 | reviewer | Approved `d062419`, round 1, no findings. |
+| 23:50 | lead | Handoff: "Open suggestions: none" (gap 14's line). |
+| 23:56 | owner | Commented on #31: "add a test for exactly 24 hours to 1d". `owner-feedback` raised (gap 15). |
+| 23:56 | lead | Replied that it goes back to the engineer; `agt launch engineer 30 pr-feedback`. |
+| 23:57 | engineer | Pushed `b89893f` with the 24h test. |
+| 23:57 | lead | `review-needed`: launched the reviewer on `b89893f`. |
+| 23:58 | lead | `checks-done` on the same SHA: launched the reviewer again; refused (still running), queued (gap 16). |
+| 23:58 | reviewer | Changes requested, round 2 of 2: the fixture keeps microseconds, stored times are whole seconds, so the test never measures exactly 86,400 s. |
+| 23:59 | watcher | Started the queued reviewer on `b89893f`; it found its review posted and ended. |
+| 23:59 | lead | Round limit: upheld the finding on the evidence (`tests/conftest.py:20`); launched the engineer in pr-feedback. |
+| 00:01 | engineer | Pushed `824406c`, the fixture pinned to a whole second. |
+| 00:02 | reviewer | Approved `824406c` ("round 3 of 2"); lead handed off again. |
+
+Result: **passed.** The owner's comment on a handed-off PR reached the engineer, went through
+review again and came back as a new handoff. It also produced the lead's side of scenario 3
+a second time: a round-limit ruling, upheld on evidence from the code.
+
+### Gaps
+
+16. **A reviewer launched twice for one SHA.** `review-needed` and `checks-done` for the same
+    SHA came in separate lead runs; the lead launched the reviewer for each, and the second,
+    queued, started after the review was posted. Harmless here (it saw its review and
+    ended), but it costs a session. Fix: `agt launch reviewer` refuses a SHA the reviewer
+    bot has already reviewed or is reviewing, and a queued launch is re-checked when it
+    starts (the deferred "stale queued launch" item).
+
+Also seen:
+- Gap 8, sharper: the owner's feedback took round 2, so the reviewer's finding on the
+  owner's change hit the round limit at once. Owner-requested revisions probably shouldn't
+  count against `review.rounds`; the verdict and handoff then read "round 3 of 2".
+- The PR body's criteria weren't updated after the owner's change (still "23 tests"); the
+  handoff repeats them. Minor.
+
 ## Open after phase 8
 
 Gaps 1 (form vs issue-lint, template trim), 2 (macOS "access data from other apps" prompt,
 VERIFY), 3 (reviewer worktree left behind), 4 (`run-checks --test`), 8 (review rounds after
-the lead's ruling), 10 (engineer idles on `gh pr checks --watch`), 14 (suggestions lost), 15 (owner feedback
-on a handed-off PR ignored), and
-dropping stale queued launches. Each gets its own PR; auto-merge for routine work stays a
+the lead's ruling or the owner's feedback), 10 (engineer idles on `gh pr checks --watch`)
+and 16 (duplicate reviewer launch; stale queued launches). 14 and 15 were fixed in #49. Each gets its own PR; auto-merge for routine work stays a
 follow-up (run 1).
