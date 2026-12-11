@@ -307,8 +307,9 @@ def run(name, status="completed", conclusion="success"):
     return {"name": name, "status": status, "conclusion": conclusion}
 
 
-def on_pr(api, n, sha=SHA, reviews=(), runs=()):
+def on_pr(api, n, sha=SHA, reviews=(), runs=(), mergeable=True):
     api.on(f"GET /repos/o/r/pulls/{n}/reviews?per_page=100", Reply(body=list(reviews)))
+    api.on(f"GET /repos/o/r/pulls/{n}", Reply(body={**pull(n, sha), "mergeable": mergeable}))
     api.on(
         f"GET /repos/o/r/commits/{sha}/check-runs?per_page=100",
         Reply(body={"total_count": len(runs), "check_runs": list(runs)}),
@@ -399,6 +400,16 @@ def test_checks_done_when_every_run_on_the_head_has_completed(api, make):
     assert [(e["number"], e["data"]["checks"]) for e in done] == [
         (12, {"pr-checks / pr-size": "success", "ci / test": "failure"})
     ]
+
+
+def test_a_pr_that_conflicts_with_its_base_is_an_event(api, make):
+    on_pr(api, 12, mergeable=False)
+    on_pr(api, 13, mergeable=None)  # GitHub is still working it out: seen at a later poll
+    on_pr(api, 14)
+    on_pr(api, 15, mergeable=False)
+    pending = poll_prs(api, make, pull(12), pull(13), pull(14), pull(15, draft=True))
+    conflicts = [(e["number"], e["key"]) for e in pending if e["kind"] == "pr-conflict"]
+    assert conflicts == [(12, f"pr-conflict:12:{SHA}")]
 
 
 def test_a_cursor_saved_before_pr_events_starts_reviews_from_now(api, make):

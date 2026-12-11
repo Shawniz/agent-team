@@ -15,6 +15,9 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     review-needed   an open, non-draft PR whose head SHA the reviewer bot hasn't reviewed
     review          a review submitted on an open PR (not the engineer's or the owner's)
     checks-done     every check run on an open PR's head SHA has completed
+    pr-conflict     an open, non-draft PR can't be merged into its base (GitHub's
+                    mergeable is false), once per head SHA; GitHub may need a poll or two
+                    to work it out after the base moves
 
 The first run looks at open issues and PRs only; after that each poll asks GitHub only for
 issues and comments updated since the last one (a cursor saved in the state folder, with
@@ -186,6 +189,9 @@ class Watcher:
         )
         if not pr["draft"] and not reviewed:
             self._add("review-needed", f"review-needed:{n}:{sha}", n, data)
+        # The list of open PRs leaves out mergeable; only the PR itself has it.
+        if not pr["draft"] and self.gh.get(f"/repos/{self.repo}/pulls/{n}")["mergeable"] is False:
+            self._add("pr-conflict", f"pr-conflict:{n}:{sha}", n, data)
         runs = self.gh.get(f"/repos/{self.repo}/commits/{sha}/check-runs?per_page=100")
         runs = runs["check_runs"]
         if runs and all(c["status"] == "completed" for c in runs):
