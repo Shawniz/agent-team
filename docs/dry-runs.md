@@ -48,9 +48,11 @@ by the role SPEC 4 gives it.
      `ready`); Evidence (symptoms and sources, no diagnosis); Notes (assumptions, related).
    - The human form asks only for the core; the lead fills the rest in triage.
 2. **macOS "Terminal would like to access data from other apps" prompt** during the first
-   lead session. The owner denied it; the run was unaffected. The source is not identified:
-   lead results keep only the final message. **VERIFY** which tool call reads another app's
-   container, and whether sessions should log their tool calls.
+   lead session. The owner denied it; the run was unaffected. Found later in the sessions'
+   transcripts (`~/.claude/projects/<project>/*.jsonl`): the lead ran `find ~ -path
+   '*team/roles/lead.md'` and `find ~ -path '*tools/agt/templates/issue.md'` to locate files
+   the skills name only as "in agent-team"; walking `~` reaches `~/Library/Containers`. Seen
+   again in the #34 run. Fix (#62): each skill says where agent-team is.
 3. **Reviewer worktree left behind:** `agent-team-sandbox-review-21` remained after the
    review and the merge. The engineer's worktree was removed. Fix: the launcher or the
    lead's pr-closed step removes review worktrees.
@@ -335,5 +337,5 @@ VERIFY), 3 (reviewer worktree left behind), 4 (`run-checks --test`), 8 (review r
 the lead's ruling or the owner's feedback), 10 (engineer idles on `gh pr checks --watch`)
 and 16 (duplicate reviewer launch; stale queued launches). 14 and 15 were fixed in #49.
 Since then: 8 and 16 fixed in #51, 3 and 10 in #52, 4 in #53, 1 in #54, 17 and 18 in the
-PR after the #32 trace (#55). Open: 2 (the owner's VERIFY). 19 fixed in #56, 21 and 23 in #59, 22 in #60, 24 in #58; 20 left as is. Each gets its own PR; auto-merge for routine work stays a
+PR after the #32 trace (#55). 2 fixed in #62. 19 fixed in #56, 21 and 23 in #59, 22 in #60, 24 in #58; 20 left as is. Auto-merge for routine work stays a
 follow-up (run 1).

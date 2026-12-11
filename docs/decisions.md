@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Skills locate agent-team with `realpath`, never by searching
+
+Gap 2 (the macOS "access data from other apps" prompt). Verified from the sessions'
+transcripts: the lead ran `find ~` for `team/roles/lead.md` and `tools/agt/templates/issue.md`,
+which the skills name only as "in agent-team"; `find ~` walks `~/Library/Containers`. Each
+skill now says agent-team is `realpath <skill folder>/../../..`: Claude reports the skill
+folder as the link (`~/.claude/skills/<name>`), so a plain relative path would land in `~`;
+`realpath` follows the link to the release checkout (or the `--source` one). Not chosen: an
+`agt` command printing the path (`agt install` doesn't record `--source`), or an `agt guard`
+rule refusing `find ~` (treats the symptom; can come later if searches recur).
+
 ## `agt doctor` rulesets as a bot
 
 Gap 22 (`docs/dry-runs.md`, #34 run). Verified on the sandbox: the rulesets API leaves
