@@ -184,15 +184,20 @@ def push_branch(repo, branch):
     repo.git("branch", "-q", "-D", branch)
 
 
-def test_resume_restarts_the_claimed_engineer_in_its_branch(api, gh, repo):
+@pytest.mark.parametrize("mode", ["resume", "update"])
+def test_resume_restarts_the_claimed_engineer_in_its_branch(api, gh, repo, mode):
     push_branch(repo, "issue-7-fix")
     api.on(ISSUE, issue("ready", "in-progress:eng-2"))
     starter = Starter()
-    assert run(gh, starter, mode="resume") == 0
+    assert run(gh, starter, mode=mode) == 0
     wt = repo.root / "proj-issue-7-fix"
     assert (wt / "work.txt").read_text() == "wip\n"
-    assert starter.calls[0]["cmd"][2].startswith("/work-issue 7 resume\n\nYou are engineer eng-2")
-    assert entries()[0]["mode"] == "resume"
+    assert starter.calls[0]["cmd"][2].startswith(f"/work-issue 7 {mode}\n\nYou are engineer eng-2")
+    assert entries()[0]["mode"] == mode
+
+
+def test_update_is_a_mode_on_the_command_line():
+    assert launch.MODES == ("resume", "pr-feedback", "update")
 
 
 def test_resume_reuses_an_existing_worktree(api, gh, repo):

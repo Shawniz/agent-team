@@ -1,14 +1,15 @@
 """launch: start an engineer or reviewer session (SPEC 7.3, 7.4).
 
-    agt launch engineer <issue> [resume|pr-feedback]
+    agt launch engineer <issue> [resume|pr-feedback|update]
     agt launch reviewer <pr> [--again]
 
 New work: the issue must be labelled `ready`; launch picks a free engineer name (`eng-1`,
 `eng-2`, ...), claims the issue for it (`agt claim`), creates branch `issue-<N>-<slug>`
 from the base branch in a worktree next to the main checkout (as `wt` does), and starts
 `claude -p "/work-issue <N>"` there in the background (agt.session: auto mode, agt guard,
-gh as the engineer's bot). `resume` and `pr-feedback` restart the issue's claimed engineer
-in its existing branch and worktree. Commits in the session are the engineer bot's.
+gh as the engineer's bot). `resume`, `pr-feedback` and `update` (the PR conflicts with its
+base) restart the issue's claimed engineer in its existing branch and worktree. Commits in
+the session are the engineer bot's.
 
 Reviewer: checks out the PR's head SHA, detached, in a worktree `<main>-review-<N>`
 (reused and moved on a re-review) and starts `codex exec "$review-pr <N>"` there in the
@@ -44,7 +45,7 @@ from agt import apps, claim, config, github, gitutil, session, state
 from agt.errors import AgtError
 from agt.handoff import VERDICT
 
-MODES = ("resume", "pr-feedback")
+MODES = ("resume", "pr-feedback", "update")
 LOG = "launches.log"
 WAITING = "waiting.json"
 

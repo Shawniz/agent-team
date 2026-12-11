@@ -24,7 +24,7 @@ Run from the project's main checkout.
 - **Woken by `agt watch`:** the events that woke you are your work list, oldest first.
 - **Started by hand:** build the list from GitHub: `gh issue list --label needs-triage`, `gh issue list --label ready` (unclaimed ones have no `in-progress:*` label), `gh issue list --label needs-owner`, `gh pr list` with each PR's head SHA, reviews and required checks.
 
-Handle each item with the matching section below, then end with the summary (section 11).
+Handle each item with the matching section below, then end with the summary (section 12).
 
 ## 2. New issue (`needs-triage`)
 
@@ -89,6 +89,10 @@ A PR was merged or closed, or the owner ran `agt resume` after a pause.
 - **Transient** (a crash, a usage or rate limit that has passed, a refusal for a limit that has freed): restart it, `agt launch engineer <N> resume` or `agt launch reviewer <PR>`.
 - **The same failure each time** (a broken setup, a command that always fails): run `agt doctor`; if the fix is an owner step, `agt escalate` it with the log's error. Otherwise reply on the issue with what is wrong and leave it.
 
-## 11. Summary
+## 11. PR conflicts with its base (`pr-conflict`)
+
+Another PR merged first and changed the same lines, so this one no longer merges. `agt launch engineer <N> update` for the issue the PR closes: its engineer brings in the base and resolves the conflict. The new SHA is then reviewed (section 5) and, once approved, handed off again (section 8). An engineer who finds the two changes can't both hold sends it to you (section 4).
+
+## 12. Summary
 
 End with one line per item handled: the item, what you did, and anything now waiting (on an engineer, the reviewer or the owner). Items left because of a pause or a limit are listed as such.
