@@ -24,6 +24,7 @@ Principles every role works by. Who decides what is in `roles/`; how each job is
    options and a recommendation, and you carry on with other work meanwhile.
 8. **Leave a record.** Decisions are one-line comments on the issue or PR they concern;
    the PR's Design section is the record of how something was built.
+   In comments, @ only real GitHub logins (it notifies them); name engineers (eng-1) without @.
 
 ## Lessons
 

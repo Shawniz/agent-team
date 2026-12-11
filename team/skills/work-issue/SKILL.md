@@ -108,7 +108,7 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 1. `run-checks` and `pr-size` must both pass. Push with `agt as engineer -- git push -u origin MY_BRANCH` (always name the branch explicitly).
 2. Open the PR with `agt as engineer -- gh pr create`, linking the issue (`Closes #<N>`). Keep the body to one screen, with these sections:
    - **Summary:** what changed and why, 2-3 sentences.
-   - **Acceptance criteria:** each criterion from the issue, ticked, with the test that covers it.
+   - **Acceptance criteria:** each criterion from the issue, ticked, with the test that covers it, all on the checkbox line; longer evidence (command output) goes indented below it, so the handoff still reads whole.
    - **Design:** the option chosen and the main alternative rejected, 2-3 lines; if the lead approved the plan, link that comment.
    - **Self-review notes:** anything from phase 5 left as-is, and why.
    - **Follow-ups:** out-of-scope problems found, one per line: what's wrong and its evidence (`file:line`, error text). Written so the lead can file them with `draft-issue` without redoing the investigation.
