@@ -2,12 +2,13 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
-## VERIFY: `agt doctor` rulesets as a bot
+## `agt doctor` rulesets as a bot
 
-Gap 22 (`docs/dry-runs.md`, #34 run): `agt doctor` in the engineer's worktree printed
-`differs` for both rulesets; the owner's run on the same `main` printed `ok`. Not yet checked
-which field differs. Likely the bots' token can't read the rulesets' bypass actors, so the
-comparison sees them missing. If so, doctor should say it can't check, not `differs`.
+Gap 22 (`docs/dry-runs.md`, #34 run). Verified on the sandbox: the rulesets API leaves
+`bypass_actors` out for a token without repo admin (the bots); the owner's token gets `[]`.
+Doctor compared the missing field and printed `differs`. Fix (#60): compare bypass actors
+only when present, and say when they weren't visible, rather than fail every bot's doctor run
+or give the bots admin.
 
 ## Skills from the release; project files updated through a PR
 
