@@ -21,6 +21,8 @@ A head SHA with a verdict already (`Review of <sha>:`), or being reviewed now, i
 Refused (exit 1, nothing changed) while paused (`agt pause`), at `team.maxEngineers` live
 engineer sessions (default 1), when the issue's session is already running, or while the
 issue (engineer) or PR (reviewer) is labelled `needs-owner`: escalated work waits for the owner.
+New work on an issue GitHub marks blocked by an open issue is BLOCKED (exit 1, not claimed);
+it's started once the blocker closes. Restarting work already begun isn't held back.
 A launch refused only because the issue's or PR's session is still running is kept in
 `<state>/waiting.json`; `agt watch` starts it once that session ends (agt.revive).
 Each launch is a JSON line in `<state>/launches.log`; the session's output goes to
@@ -249,6 +251,11 @@ def engineer(
         return launch_in(_resume_worktree, branch, holders[0])
     if "ready" not in labels:
         print(f"REFUSED: #{number} is not labelled ready")
+        return 1
+    if issue.get("issue_dependencies_summary", {}).get("blocked_by"):  # open blockers only
+        path = f"/repos/{repo}/issues/{number}/dependencies/blocked_by"
+        open_ = [f"#{i['number']}" for i in gh.paginate(path) if i["state"] == "open"]
+        print(f"BLOCKED: #{number} waits on {', '.join(open_)} (GitHub's blocked-by)")
         return 1
     taken = {e["name"] for e in live}
     name = next(f"eng-{k}" for k in range(1, limit + 2) if f"eng-{k}" not in taken)

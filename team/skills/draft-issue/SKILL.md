@@ -80,7 +80,7 @@ Only for facts the reporter must supply and decisions that meet an escalation te
 1. Budget: `git config -f .agentconfig --get pr.maxLines` (default 500). Counts added + deleted lines, tests included, lockfiles and generated files excluded.
 2. Anchor: `gh pr list --state merged --search "<area keywords>" --json number,title,additions,deletions --limit 10`. Pick the closest PR and note its size.
 3. Estimate, tests included, rounded up, as one line after the criteria: `Size: ~<N> lines (tests included), like #<PR> (<size> lines)`.
-4. At 80% of the budget or more → **SPLIT**: 2-5 sub-issues, each mergeable on its own and leaving `main` working (use the code's real seams, not feature flags unless the codebase already does), each drafted in full through steps 3-7, each stating its dependency ("after #A" or "independent"). A preparatory refactor that makes the real change small is often the best first one.
+4. At 80% of the budget or more → **SPLIT**: 2-5 sub-issues, each mergeable on its own and leaving `main` working (use the code's real seams, not feature flags unless the codebase already does), each drafted in full through steps 3-7, each stating its dependency ("after #A" or "independent"). Record each "after #A" on GitHub too, so `agt launch` holds #B until #A closes: `agt as lead -- gh api -X POST repos/{owner}/{repo}/issues/<B>/dependencies/blocked_by -F issue_id=$(gh api repos/{owner}/{repo}/issues/<A> --jq .id)`. A preparatory refactor that makes the real change small is often the best first one.
 
 ## 7. Draft, lint, present
 
