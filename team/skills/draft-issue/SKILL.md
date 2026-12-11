@@ -64,7 +64,7 @@ Search with 2-3 different keyword sets: `gh issue list --state all --search "<ke
   - Any quality word (fast, reliable, small...) comes with a number and unit.
   - Include the main failure case when there is one (bad input, timeout, permission denied).
   - Each must be checkable by a test; `work-issue` maps every criterion to at least one.
-  - Each must be checkable on the PR branch before merge: the engineer ticks every one and `agt handoff` refuses a PR with any unticked. A result that only shows after merge (the default branch's state, a deploy, production) is not a criterion: write the pre-merge check that stands in for it (same comparison, same output), and put the after-merge check in **Notes** with who runs it.
+  - Each must be checkable on the PR branch before merge: the engineer ticks every one and `agt handoff` refuses a PR with any unticked. A result that only shows after merge (the default branch's state, a deploy, production) is not a criterion: write the pre-merge check that stands in for it (same comparison, same output). Don't promise checks after merge.
   - Self-check: could two engineers disagree on whether it's met? If yes, rewrite it.
 - **Out of scope:** only nearby things a reader might expect this to do. Leave the section out otherwise.
 - In improve mode, keep the reporter's intent. If you narrow, widen or change what they asked for, say so in step 7.
