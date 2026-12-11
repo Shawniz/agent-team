@@ -15,6 +15,7 @@ Usage:
 - `/work-issue <N>`: check, design, build, open a PR ready for review.
 - `/work-issue <N> resume`: continue after the lead answered a plan or question on the issue, or after a session died mid-work.
 - `/work-issue <N> pr-feedback`: address the reviewer's findings on this issue's open PR.
+- `/work-issue <N> update`: this issue's open PR conflicts with its base; bring the base in and resolve.
 
 Mechanical steps are `agt` commands (`wt-check`, `agt routine`, `run-checks`, `pr-size`, `wt-done`). Run them and act on their exit code; do not reimplement or work around them. If `wt-check` is not found, stop and report that `agt` is not installed (`docs/setup.md` in agent-team).
 
@@ -40,6 +41,7 @@ Then go to phase 1, or jump ahead:
 
 - **resume:** read the issue's comments (`gh issue view <N> --comments`) and, if a PR is open, its comments too. Restate where things stand in one short block (the lead's answer, what's done, what's left), run phase 1 again (the issue may have changed), then continue from the first unfinished phase.
 - **pr-feedback:** go to the pr-feedback section.
+- **update:** go to the update section.
 
 ## Phase 1 - Check the issue
 
@@ -125,6 +127,16 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 2. **Blocking** findings: fix each in scope (phases 4-5 apply). If you think one is wrong, reply with your evidence and send the disagreement to the lead; don't leave it silently unfixed.
 3. **Suggestions:** fix the ones worth it in scope; reply to the rest with one line on why not.
 4. Push. The new SHA is the request for re-review. Reply to each finding saying what changed (or why not), with the commit.
+5. Wait for CI as in phase 6 step 3.
+
+## update mode
+
+The PR no longer merges into its base: another PR changed the same lines first.
+
+1. `git fetch origin`, then `git merge origin/<base>` (`gh pr view MY_BRANCH --json baseRefName`). Merge, never rebase: no force-push, and the merge commit shows the reviewer exactly how each conflict was resolved.
+2. For each conflict, read what the other side changed and why: `git log --merge -p -- <file>` and the PR that commit came from. Resolve so both hold: the other PR's behaviour and this issue's criteria. Change nothing beyond the conflicts.
+3. If they can't both hold (the other change contradicts this issue's design or criteria), don't pick a side: `git merge --abort` and send it to the lead with both changes.
+4. `run-checks` must pass. Push, then reply on the PR: merged `<base>` after #<other PR>, and one line per conflicted file on how it was resolved.
 5. Wait for CI as in phase 6 step 3.
 
 ## Phase 7 - Lessons
