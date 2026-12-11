@@ -23,7 +23,7 @@ issue (engineer) or PR (reviewer) is labelled `needs-owner`: escalated work wait
 A launch refused only because the issue's or PR's session is still running is kept in
 `<state>/waiting.json`; `agt watch` starts it once that session ends (agt.revive).
 Each launch is a JSON line in `<state>/launches.log`; the session's output goes to
-`<state>/sessions/`.
+`<state>/sessions/`. `agt watch` removes a PR's review worktree when the PR closes.
 """
 
 from __future__ import annotations
@@ -300,7 +300,7 @@ def reviewer(
         return 0
     main = str(gitutil.main_checkout())
     gitutil.git("-C", main, "fetch", "-q", "origin", f"pull/{number}/head")
-    path = gitutil.main_checkout().parent / f"{gitutil.main_checkout().name}-review-{number}"
+    path = review_worktree(number)
     if path.is_dir():
         gitutil.git("-C", str(path), "checkout", "-q", "--detach", sha)
     else:
@@ -313,6 +313,23 @@ def reviewer(
     return _start(
         repo, Session(job, cmd, path, None, f"on #{number} at {sha[:7]}"), start, launches
     )
+
+
+def review_worktree(number: int) -> Path:
+    main = gitutil.main_checkout()
+    return main.parent / f"{main.name}-review-{number}"
+
+
+def remove_review_worktree(number: int) -> None:
+    """Remove a closed PR's review worktree; one with changes in it is kept and reported."""
+    path = review_worktree(number)
+    if not path.is_dir():
+        return
+    r = gitutil.run_git("-C", str(gitutil.main_checkout()), "worktree", "remove", str(path))
+    if r.returncode == 0:
+        print(f"REMOVED: review worktree for #{number} ({path})", flush=True)
+    else:
+        print(f"KEPT: review worktree for #{number} ({path}): {r.stderr.strip()}", flush=True)
 
 
 @dataclass

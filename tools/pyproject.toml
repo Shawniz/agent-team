@@ -1,6 +1,6 @@
 [project]
 name = "agt"
-version = "0.1.7"
+version = "0.1.8"
 description = "Tooling for the agent development team"
 requires-python = ">=3.13"
 dependencies = ["cryptography>=44"]

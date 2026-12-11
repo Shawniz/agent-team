@@ -177,7 +177,7 @@ Engineer's workflow. Required changes:
 - Replace every "ask the human" with the actual owner (lead, or owner via the lead's escalation).
 - Run all GitHub actions via `agt as engineer -- ...`.
 - `pr-feedback` mode handles reviewer findings and the owner's PR comments: fix blocking ones (the owner's count as blocking), reply on suggestions, push, request re-review.
-- Replace `gh pr checks --watch` polling with waiting for the watcher's CI event (or a long `--interval`).
+- Wait for CI with `gh pr checks --watch --interval 30`: the session stays to fix a failure in context, and holds its slot only while CI runs.
 - Deliver ends with the PR ready for review, not "wait for the human".
 
 ### 6.3 `review-pr` (new, reviewer / Codex)
