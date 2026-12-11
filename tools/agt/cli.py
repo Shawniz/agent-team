@@ -32,6 +32,7 @@ COMMANDS: dict[str, tuple[str, str]] = {
     "launch": ("agt.launch", "start an engineer session on an issue (claim, worktree, Claude)"),
     "pause": ("agt.pause", "stop new launches for a repo (running sessions carry on)"),
     "pr-size": ("agt.pr_size", "fail if the branch diff is over the line budget"),
+    "pr-update": ("agt.pr_update", "say if a PR's new head only merges its base in"),
     "release": ("agt.release", "remove an issue's in-progress:* claim"),
     "resume": ("agt.resume", "allow launches for a repo again after `agt pause`"),
     "routine": ("agt.routine", "exit 0 if an issue's work is routine; else print why"),

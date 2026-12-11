@@ -319,3 +319,18 @@ def test_a_blank_owner_decision_is_refused(api, gh):
     with pytest.raises(AgtError, match="--owner-decision is empty"):
         handoff_run(gh, [], " ")
     assert api.requests == []
+
+
+def test_an_update_after_approval_is_not_counted_as_a_round(api, gh):
+    serve(
+        api,
+        comments=[
+            verdict(OLD, "approve, 0 blocking, 0 suggestions (round 1 of 2).", 1),
+            verdict(
+                SHA, f"update of {OLD[:7]}, approve, 0 blocking, 0 suggestions (round 1 of 2).", 2
+            ),
+        ],
+    )
+    s = handoff.gather(gh, "o/r", 9)
+    assert s.rounds == 1
+    assert s.verdict.startswith(f"update of {OLD[:7]}, approve")
