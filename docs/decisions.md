@@ -2,6 +2,24 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Skills from the release; project files updated through a PR
+
+Gaps 17 and 18 (`docs/dry-runs.md`).
+- Gap 17: agt came from a release tag, but the skills were linked from the development
+  checkout, so switching its branch changed live sessions (the lead triaged #32 while it was
+  on an unmerged branch). `agt install` now keeps its own checkout of agent-team at
+  `$XDG_DATA_HOME/agt/agent-team`, detached at `v<installed version>`, and links the skills
+  from it; links into another checkout are moved, real folders still never overwritten.
+  `--source` keeps the old behaviour for developing skills. `agt doctor` reports skills that
+  don't match the installed agt. Packaging the skills inside the wheel was the other option:
+  the package is built from `tools/`, so it would need files from outside its tree (not
+  tried with `uv_build`), or the skills moved, breaking the repo layout (SPEC 3).
+- Gap 18: `agt setup` commits files straight to the default branch, which its own ruleset
+  rejects ("changes must be made through a pull request"). A direct PR from setup would fail
+  `pr-issue` and need a review anyway. So a blocked file is reported (exit 1, the other steps
+  still run), and `agt setup --files` writes the files into the current checkout: the update
+  is an ordinary issue built by an engineer, reviewed and merged by the owner.
+
 ## A shorter issue: the core always, the rest only when it says something
 
 Dry run 1, gap 1 (`docs/dry-runs.md`), as agreed with the owner: length follows the problem,

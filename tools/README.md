@@ -28,8 +28,14 @@ install under their old names, so skills and hooks keep working.
 
 ```bash
 uv tool install "git+https://github.com/Shawniz/agent-team@vX.Y#subdirectory=tools"   # the project's agt.version
+agt install    # the skills, from the same release
 echo '. "<path to agent-team>/tools/shell/wt.sh"' >> ~/.zshrc
 ```
+
+To upgrade, run both commands again (`uv tool install --force ...`, then `agt install`);
+`agt doctor` reports skills that don't match the installed agt. Then update each project's
+agt files: `agt setup <owner/repo>` reports the ones its branch rules block; file an issue
+for them, and the engineer runs `agt setup --files` in its worktree and opens the PR.
 
 Needs Python 3.13, `git` and `gh`. Releases and their tags: `docs/release.md`.
 

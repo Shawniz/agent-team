@@ -9,7 +9,7 @@ import pytest
 from fakeapi import Reply
 from fakeapps import pem
 
-from agt import apps, doctor, github, rulesets, setup
+from agt import apps, doctor, github, install, rulesets, setup
 
 REPO = "/repos/o/r"
 PIN = ".".join(version("agt").split(".")[:2])
@@ -37,6 +37,12 @@ def configured(api, agentconfig: str | None = None) -> None:
     api.on(f"GET {REPO}/rulesets?per_page=100", Reply(body=ours))
     for r in ours:
         api.on(f"GET {REPO}/rulesets/{r['id']}", Reply(body=r))
+
+
+@pytest.fixture(autouse=True)
+def skills(monkeypatch):
+    """Skills linked from the release (tested in test_install)."""
+    monkeypatch.setattr(install, "skills_ok", lambda: True)
 
 
 @pytest.fixture

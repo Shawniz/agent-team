@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from agt import install
+from agt import install, version_check
+from agt.errors import AgtError
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -89,20 +90,58 @@ def test_prints_how_to_source_wt_sh_until_it_is_sourced(run_tool, source):
     assert "wt.sh: already sourced in ~/.zshrc\n" in r.stdout
 
 
-def test_source_defaults_to_the_checkout_it_runs_in(run_tool, repo):
+@pytest.fixture
+def release(repo, tmp_path, monkeypatch):
+    """agent-team's origin, with a commit tagged for the installed agt version."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setattr(install, "RELEASE_URL", str(repo.origin))
     skill(repo.main, "alpha")
-    r = run_tool("agt", "install")
-    assert r.returncode == 0, r.stderr
-    assert (folders()[1] / "alpha").resolve() == (repo.main / "team/skills/alpha").resolve()
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "skills")
+    tag = f"v{version_check.installed()}"
+    repo.git("tag", tag)
+    repo.git("push", "-q", "origin", "main", tag)
+    return repo, tmp_path / "data" / "agt" / "agent-team", tag
 
 
-def test_outside_the_checkout_needs_source(run_tool, repo):
-    r = run_tool("agt", "install")
-    assert (r.returncode, r.stderr) == (
-        1,
-        "error: no team/skills here; run agt install in the agent-team checkout "
-        "or pass --source <path>\n",
-    )
+def test_without_source_links_the_installed_versions_release(release, capsys):
+    repo, checkout, tag = release
+    tagged = repo.git("rev-parse", "HEAD")
+    repo.commit("later.txt", "not released\n")
+    repo.git("push", "-q", "origin", "main")
+    assert install.main([]) == 0
+    assert repo.git("rev-parse", "HEAD", cwd=checkout) == tagged
+    for folder in folders():
+        assert (folder / "alpha").resolve() == (checkout / "team/skills/alpha").resolve()
+    assert f"skills: {checkout} at {tag}" in capsys.readouterr().out
+    assert install.main([]) == 0  # again: fetches, stays put
+
+
+def test_a_link_to_another_checkout_is_moved_to_the_release(release, source, capsys):
+    _, checkout, _ = release
+    install.link_skills(install.find_skills(source))
+    assert install.main([]) == 0
+    assert (folders()[0] / "alpha").resolve() == (checkout / "team/skills/alpha").resolve()
+    assert f"relinked: {folders()[0] / 'alpha'}" in capsys.readouterr().out
+
+
+def test_a_version_without_a_release_tag_is_an_error(release, monkeypatch):
+    monkeypatch.setattr(version_check, "installed", lambda: "9.9.9")
+    with pytest.raises(AgtError, match="v9.9.9"):
+        install.main([])
+
+
+def test_skills_match_the_installed_agt(release, capsys):
+    repo, checkout, tag = release
+    assert not install.skills_ok()
+    assert "skills: no release checkout; run agt install" in capsys.readouterr().out
+    install.main([])
+    capsys.readouterr()
+    assert install.skills_ok()
+    assert capsys.readouterr().out == f"skills: ok ({tag})\n"
+    (folders()[1] / "alpha").unlink()
+    assert not install.skills_ok()
+    assert "is not linked to the release; run agt install" in capsys.readouterr().out
 
 
 def test_this_repos_skills_are_valid():

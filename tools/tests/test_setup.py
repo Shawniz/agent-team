@@ -260,3 +260,44 @@ def test_check_mode_reports_files_without_writing(api, gh, capsys):
     assert capsys.readouterr().out == (
         "file a.yml: missing\nfile b.yml: differs\nfile c.yml: ok\nfile .agentconfig: ok\n"
     )
+
+
+def test_a_file_the_branch_rules_block_is_reported_not_fatal(api, gh, capsys):
+    on_file(api, "a.yml", "old\n")
+    api.on(
+        f"PUT {CONTENTS}/a.yml",
+        Reply(
+            409,
+            {"message": "Repository rule violations found\n\nCannot update this protected ref."},
+        ),
+    )
+    assert not setup.ensure_file(gh, "o/r", "main", "a.yml", "new\n", True)
+    assert capsys.readouterr().out == (
+        "file a.yml: blocked by the branch rules; update it in a PR (agt setup --files)\n"
+    )
+
+
+def test_other_write_conflicts_still_fail(api, gh):
+    on_file(api, "a.yml", "old\n")
+    api.on(f"PUT {CONTENTS}/a.yml", Reply(409, {"message": "a.yml does not match sha"}))
+    with pytest.raises(github.GitHubError, match="does not match"):
+        setup.ensure_file(gh, "o/r", "main", "a.yml", "new\n", True)
+
+
+def test_files_are_written_into_the_checkout(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(setup.version_check, "installed", lambda: "0.3.1")
+    (tmp_path / ".agentconfig").write_text("[agt]\n\tversion = 0.2\n")
+    bug = tmp_path / ".github/ISSUE_TEMPLATE/bug.yml"
+    bug.parent.mkdir(parents=True)
+    bug.write_text("old form\n")
+    assert setup.write_files(tmp_path)
+    assert bug.read_text() == setup.file_content("ISSUE_TEMPLATE/bug.yml")
+    assert (tmp_path / ".agentconfig").read_text() == "[agt]\n\tversion = 0.2\n"
+    stub = (tmp_path / ".github/workflows/agt-pr-checks.yml").read_text()
+    assert "@v0.2" in stub  # the project's pin, not the installed agt's
+    out = capsys.readouterr().out
+    assert "file .github/ISSUE_TEMPLATE/bug.yml: updated\n" in out
+    assert "file .github/ISSUE_TEMPLATE/feature.yml: created\n" in out
+    assert "file .agentconfig: exists, left as is\n" in out
+    assert setup.write_files(tmp_path)
+    assert "updated" not in capsys.readouterr().out

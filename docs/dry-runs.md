@@ -260,10 +260,28 @@ Also seen:
 - The PR body's criteria weren't updated after the owner's change (still "23 tests"); the
   handoff repeats them. Minor.
 
+## Issue #32 on 0.1.8; gaps 17 and 18
+
+The owner filed #32 ("Run-checks running a single test"). After 0.1.8 (gaps 3, 4, 10) the
+lead triaged it (00:56), eng-1 opened PR #33 (+1, `test = uv run pytest` in `.agentconfig`)
+and checked each criterion with `run-checks --test`; one reviewer launch, approved in round
+1; handed off at 00:59, merged by the owner. On the merge the watcher printed `REMOVED:
+review worktree for #33` (gap 3's fix, live).
+
+17. **Skills come from the development checkout.** `agt install` linked the skills to
+    `~/Desktop/agent-team`; while it was on the unmerged #54 branch, the lead triaged #32
+    with that branch's draft-issue. Fix: link the skills from a checkout at the installed
+    agt's release tag; `agt doctor` reports a mismatch.
+18. **`agt setup` can't update a protected project.** Updating the sandbox's issue forms to
+    0.1.9 failed: setup commits to `main`, and its own ruleset requires a PR. Fix: report
+    blocked files, and `agt setup --files` writes them into a checkout for an ordinary PR.
+
 ## Open after phase 8
 
 Gaps 1 (form vs issue-lint, template trim), 2 (macOS "access data from other apps" prompt,
 VERIFY), 3 (reviewer worktree left behind), 4 (`run-checks --test`), 8 (review rounds after
 the lead's ruling or the owner's feedback), 10 (engineer idles on `gh pr checks --watch`)
-and 16 (duplicate reviewer launch; stale queued launches). 14 and 15 were fixed in #49. Each gets its own PR; auto-merge for routine work stays a
+and 16 (duplicate reviewer launch; stale queued launches). 14 and 15 were fixed in #49.
+Since then: 8 and 16 fixed in #51, 3 and 10 in #52, 4 in #53, 1 in #54, 17 and 18 in the
+PR after the #32 trace. Open: 2 (the owner's VERIFY). Each gets its own PR; auto-merge for routine work stays a
 follow-up (run 1).
