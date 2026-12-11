@@ -91,6 +91,7 @@ def serve(
     runs=None,
     statuses=(),
     findings=SUGGESTED,
+    base_runs=(),
 ):
     api.on(PR, Reply(body=the_pr or pr()))
     api.on(FINDINGS, Reply(body=list(findings)))
@@ -107,6 +108,10 @@ def serve(
         runs = [run("checks"), run("size", rid=2)]
     api.on(RUNS, Reply(body={"total_count": len(runs), "check_runs": runs}))
     api.on(STATUS, Reply(body={"statuses": list(statuses)}))
+    api.on(
+        "GET /repos/o/r/commits/main/check-runs?per_page=100",
+        Reply(body={"total_count": len(base_runs), "check_runs": list(base_runs)}),
+    )
 
 
 def test_a_merge_ready_pr_has_a_full_summary_and_no_problems(api, gh):
@@ -319,3 +324,9 @@ def test_a_blank_owner_decision_is_refused(api, gh):
     with pytest.raises(AgtError, match="--owner-decision is empty"):
         handoff_run(gh, [], " ")
     assert api.requests == []
+
+
+def test_a_red_base_branch_holds_the_handoff(api, gh):
+    serve(api, base_runs=[run("ci", conclusion="failure"), run("lint", status="in_progress")])
+    s = handoff.gather(gh, "o/r", 9)
+    assert "main is red (ci: failure): fix it before handing off" in s.problems()

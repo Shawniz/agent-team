@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## A red base branch: fix first, hold handoffs
+
+Changes that each pass CI and merge cleanly can still break the default branch together;
+more engineers make it likelier. `agt watch` raises `main-red` when a check finishes failing
+on the default branch's head (once per red spell, kept in the cursor) and `main-green` when it
+passes again. The lead files the fix through draft-issue and starts it before other ready
+work. `agt handoff` refuses while the base is red (checks that finished failing on it), so the
+owner never merges onto a broken base, and the lead hands off what waited on `main-green`.
+Not chosen: requiring branches up to date before merge (every merge makes the other open PRs
+stale: an update, checks and a re-review each), and a merge queue (VERIFY whether GitHub's is
+available for a repo owned by a personal account). Needs the project's CI to run on pushes to
+the default branch.
+
 ## Merge conflicts go back to the PR's engineer
 
 For several engineers at once (the owner's aim: up to ~10). Overlapping files are normal in a

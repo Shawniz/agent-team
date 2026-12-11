@@ -24,7 +24,7 @@ Run from the project's main checkout.
 - **Woken by `agt watch`:** the events that woke you are your work list, oldest first.
 - **Started by hand:** build the list from GitHub: `gh issue list --label needs-triage`, `gh issue list --label ready` (unclaimed ones have no `in-progress:*` label), `gh issue list --label needs-owner`, `gh pr list` with each PR's head SHA, reviews and required checks.
 
-Handle each item with the matching section below, then end with the summary (section 12).
+Handle each item with the matching section below, then end with the summary (section 13).
 
 ## 2. New issue (`needs-triage`)
 
@@ -93,6 +93,14 @@ A PR was merged or closed, or the owner ran `agt resume` after a pause.
 
 Another PR merged first and changed the same lines, so this one no longer merges. `agt launch engineer <N> update` for the issue the PR closes: its engineer brings in the base and resolves the conflict. The new SHA is then reviewed (section 5) and, once approved, handed off again (section 8). An engineer who finds the two changes can't both hold sends it to you (section 4).
 
-## 12. Summary
+## 12. The base branch is red (`main-red`, `main-green`)
+
+- **`main-red`:** a check failed on the default branch after a merge: changes that passed on their own broke together. Fixing it comes before other new work.
+  1. Find the cause: the failed checks (the event's `failed`, `gh run view <run> --log-failed`) and the PRs merged since the last green commit.
+  2. File it through **draft-issue** (from-an-agent mode) with that evidence, and launch an engineer on it before any other ready issue (section 3).
+  3. `agt handoff` refuses while the base is red, so approved PRs wait. Reviews and work in progress carry on.
+- **`main-green`:** the base passes again. Hand off each PR approved on its current head with green checks (section 8).
+
+## 13. Summary
 
 End with one line per item handled: the item, what you did, and anything now waiting (on an engineer, the reviewer or the owner). Items left because of a pause or a limit are listed as such.

@@ -216,6 +216,8 @@ When the reviewer approves the current SHA and required checks pass, the lead ru
 - The reviewer's suggestions on that SHA, with links (or "none"): the owner replies on one to have it done
 - Owner decisions already answered for this work, with links (or "none"); an open one is escalated, not handed off
 
+No handoff while a check is failing on the default branch: changes that passed on their own broke together. `agt watch` raises `main-red` (the lead files the fix first) and `main-green` (the lead hands off what waited). The project's CI must run on pushes to the default branch.
+
 ## 9. GitHub configuration (`agt setup`)
 
 - **Labels:** `needs-triage`, `needs-info`, `ready`, `in-progress:<engineer>`, `agent-filed`, `needs-owner`.
