@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Dependent issues wait, through GitHub's blocked-by
+
+With several engineers, a slot frees as soon as a PR opens, so a split's "after #A" part
+could start while #A was unmerged; nothing enforced the dependency. draft-issue now records
+it as GitHub's own issue dependency (blocked-by, visible in the UI; the lead bot can write it,
+checked on the sandbox), and `agt launch` refuses new work on an issue with open blockers
+(BLOCKED, not claimed). It reads `issue_dependencies_summary.blocked_by` (open blockers only)
+from the issue it already fetches, so an unblocked launch costs no extra request. Restarts
+of work already begun aren't held back. Not chosen: a text marker in the issue body (not
+shown by GitHub, and parsed by hand). Also: with several to start, the lead prefers issues
+whose Evidence files don't overlap work in progress, but never waits on it.
+
 ## Skills locate agent-team with `realpath`, never by searching
 
 Gap 2 (the macOS "access data from other apps" prompt). Verified from the sessions'
