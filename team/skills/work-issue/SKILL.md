@@ -72,7 +72,7 @@ Otherwise:
 
 ## Phase 4 - Build, test first
 
-1. Write the planned tests first. Run them and confirm they fail for the right reason.
+1. Write the planned tests first. Run them with `run-checks --test <the test runner's arguments, e.g. a file or test name>` and confirm they fail for the right reason. If it says no `check.test` is configured, run the full `run-checks` instead.
 2. Implement the chosen design until they pass.
 3. Run `run-checks` until it is green:
    - On formatting or lint failures, run `run-checks --fix` first, review what it changed, then run `run-checks` again. Fix whatever remains by hand. If `--fix` says no fix command is configured, fix by hand.
