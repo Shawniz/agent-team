@@ -2,6 +2,15 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## run-checks --test for test-first
+
+Dry run 1, gap 4 (`docs/dry-runs.md`): `run-checks` only ran the full suite, so to watch a new
+test fail the engineer called `uv run pytest` directly, against the rule that checks run
+only through `run-checks`. The rule stays (skills stay stack-neutral; no invented commands);
+the project now names its test runner once: optional `check.test`, run by `run-checks --test
+<args>` with the args appended, shell-quoted. Only `--test` takes arguments. The full
+`run-checks` still decides green. Without `check.test`, `--test` errors and work-issue falls
+back to the full suite.
 ## Review worktrees removed on close; engineers wait for CI at 30s
 
 Dry run 1 gap 3 and dry run 2 gap 10 (`docs/dry-runs.md`).

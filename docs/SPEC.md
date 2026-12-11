@@ -154,6 +154,7 @@ Port everything in `tools/legacy/` with the same behaviour and exit codes. The l
             maxIssuesPerDay = 10
             reviewRounds = 2
 [watch]     interval = 60
+[check]     test = uv run pytest   (optional: `run-checks --test <args>` while building)
 ```
 
 ### 5.4 GitHub client
