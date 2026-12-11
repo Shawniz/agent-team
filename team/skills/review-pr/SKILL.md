@@ -50,6 +50,8 @@ Each finding: `path:line`, what is wrong, why it matters, and the criterion or r
 - **blocking:** a criterion not met or not tested, a bug, a red required check, a broken safeguard, work beyond the issue's scope, or a design that will clearly cost more than it saves.
 - **suggestion:** everything else worth saying. Keep these few.
 
+**ROUND > LIMIT:** blocking only for what the reviewer role's *Rounds* allows past the limit; the rest are suggestions.
+
 Verdict: `changes-requested` if any finding is blocking, else `approve`. Problems with the issue (step 2) aren't findings on the PR unless the diff also fails the criteria as written.
 
 ## 6. Post the review

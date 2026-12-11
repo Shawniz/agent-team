@@ -45,7 +45,7 @@ An engineer's comment addressed to you on an issue or PR: a plan that isn't rout
 
 ## 5. PR revision without a review
 
-A PR with a new head SHA that has no review yet. Once `gh pr checks <PR> --required` have all finished for that SHA, `agt launch reviewer <PR>`. While they're still running, wait for the check-suite event.
+A PR with a new head SHA that has no review yet. Once `gh pr checks <PR> --required` have all finished for that SHA, `agt launch reviewer <PR>` (NOT NEEDED means that SHA is reviewed or being reviewed: nothing to do). While they're still running, wait for the check-suite event.
 
 ## 6. Review submitted
 
@@ -54,9 +54,9 @@ Read the verdict line (`Review of <SHA>: ...`) and the review.
 - **Approve, on the PR's current head SHA, required checks green:** go to section 8.
 - **Approve, but on an older SHA or with red checks:** nothing yet; the newer SHA gets its own review (section 5), and failing checks are the engineer's.
 - **Changes requested, rounds left:** `agt launch engineer <N> pr-feedback`.
-- **Changes requested, round limit reached**, or an engineer disputes a blocking finding: you decide each disputed or still-open blocking finding, on the evidence in the PR (not on who argues harder):
+- **Changes requested, round limit reached**, or an engineer disputes a blocking finding: you decide each disputed or still-open blocking finding, on the evidence in the PR (not on who argues harder), and on scope as well as correctness: a finding outside the issue's criteria, in code the issue didn't ask to change, is overruled and filed as a new issue through **draft-issue**, however real:
   - **Upheld:** the engineer fixes it. Reply on the PR with the decision, then `agt launch engineer <N> pr-feedback`.
-  - **Overruled:** reply on the PR with the decision and why, then `agt launch reviewer <PR>`. The reviewer doesn't raise it again.
+  - **Overruled:** reply on the PR with the decision and why, then `agt launch reviewer <PR> --again` (the same SHA is reviewed again). The reviewer doesn't raise it again.
   - The required review and checks still apply. If the PR can't get an eligible approval without dropping a safeguard, that is an escalation (test 4).
 - **"Verdict is chat-only" or "approval not eligible":** the reviewer couldn't post a counting review. Run `agt doctor`; if the fix is an owner step (Apps, keys, permissions), `agt escalate` it with what `agt doctor` reported.
 

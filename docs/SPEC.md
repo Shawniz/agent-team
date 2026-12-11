@@ -118,7 +118,7 @@ Independent. Reviews the **exact PR revision** (record the commit SHA) against t
 4. Read the PR's **Design** section last, so deliberate trade-offs aren't flagged as mistakes.
 5. Verdict: `approve` or `changes-requested`. Each finding is **blocking** or **suggestion**.
 
-Reports findings only, never pushes code. Re-reviews the revised diff (new SHA). After 2 rounds with blocking findings outstanding, the lead decides.
+Reports findings only, never pushes code. Re-reviews the revised diff (new SHA). After 2 rounds with blocking findings outstanding, the lead decides; past that, only the ruled or requested change and regressions can block.
 
 ## 5. tools/: the `agt` CLI
 
@@ -201,7 +201,7 @@ Polls every `watch.interval` seconds, ETag-conditional. Watches: issues labelled
 `agt launch engineer <issue>`: claim, create the worktree (`wt` logic), start Claude headless with `/work-issue <N>` under the engineer identity, log the launch. `agt launch reviewer <pr>`: start Codex headless with the `review-pr` skill under the reviewer identity. **VERIFY** current headless flags for both CLIs. Launches log to `~/.local/state/agt/<repo>/launches.log`. A launch refused because the issue's or PR's session is still running is queued, and `agt watch` starts it when that session ends. On wake after sleep, detect sessions that died mid-work (claimed issue, worktree exists, no live process) and resume them with `wt-resume` + `/work-issue <N> resume`.
 
 ### 7.4 Limits
-Max `team.maxEngineers` concurrent engineers (start: 1). Max `team.maxIssuesPerDay` issues filed by the lead. Only `ready` issues are launched, and nothing labelled `needs-owner` (engineer: the issue; reviewer: the PR). `agt pause` stops new launches immediately.
+Max `team.maxEngineers` concurrent engineers (start: 1). Max `team.maxIssuesPerDay` issues filed by the lead. Only `ready` issues are launched, and nothing labelled `needs-owner` (engineer: the issue; reviewer: the PR). A reviewer isn't launched for a head SHA already reviewed or being reviewed, unless the lead asks again (`--again`, after overruling a finding). `agt pause` stops new launches immediately.
 
 ## 8. Merge handoff
 

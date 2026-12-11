@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Review rounds past the limit; one reviewer per head SHA
+
+Gap 8 (dry run 2) and gap 16 (gaps 14-15 re-test), `docs/dry-runs.md`.
+- Gap 8: after the lead's ruling, every revision got a full review and each new finding was
+  upheld, so the work grew without bound. Past `team.reviewRounds`, a finding blocks only if
+  the ruled or requested change is missing or wrong, or the revision breaks what worked; the
+  rest are suggestions, which the handoff lists for the owner (gap 14). The lead weighs scope
+  as well as correctness: a real finding outside the issue becomes a new issue. Owner
+  feedback still counts as a round: with this rule, the reviewer still checks the owner's
+  change but can't widen it, so no separate count was added. The verdict's "round 3 of 2"
+  stays: it is how the reviewer knows it is past the limit.
+- Gap 16: `review-needed` and `checks-done` for one SHA arrived in separate lead runs and the
+  lead launched the reviewer for both; the second was queued and started after the verdict.
+  `agt launch reviewer` now reads the PR first and says NOT NEEDED (exit 0, so a queued launch
+  is dropped without waking the lead) when the head SHA has a verdict or a live reviewer on
+  it. A queued launch is re-checked the same way when it starts, which covers the stale
+  queued launch deferred earlier for reviewers. `--again` keeps the lead's overrule path,
+  which re-reviews the same SHA. Stale queued engineer launches: still not seen; not done.
+
 ## Dry run scenario 3 coverage
 
 Run 3 (`docs/dry-runs.md`) produced no dispute: the review approved in round 1 with one

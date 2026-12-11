@@ -118,10 +118,16 @@ def test_a_launch_refused_for_a_running_session_waits_for_it(api, gh, repo, caps
     assert launch.waiting("o/r") == [{"role": "engineer", "number": 7, "mode": "resume"}]
 
 
-def test_a_reviewer_refused_for_a_running_review_waits_for_it(api, gh, repo):
-    launch.Launches("o/r").record({"role": "reviewer", "number": 12, "pid": 11, "program": "codex"})
+def test_a_reviewer_refused_for_a_running_review_of_an_older_head_waits_for_it(api, gh, repo):
+    launch.Launches("o/r").record(
+        {"role": "reviewer", "number": 12, "pid": 11, "program": "codex", "sha": "b" * 40}
+    )
+    open_pr(api, "a" * 40)
     assert review(gh, Starter(), live={11}) == 1
     assert launch.waiting("o/r") == [{"role": "reviewer", "number": 12, "mode": None}]
+    open_pr(api, "a" * 40)
+    assert review(gh, Starter(), live={11}, again=True) == 1
+    assert launch.waiting("o/r") == [{"role": "reviewer", "number": 12, "mode": "again"}]
 
 
 def test_only_ready_issues_are_launched(api, gh, repo, capsys):
@@ -248,6 +254,14 @@ def test_a_session_that_cannot_start_releases_the_claim(api, gh, repo):
 # ------------------------------------------------------------------------ reviewer
 
 PR = "GET /repos/o/r/pulls/12"
+VERDICTS = "GET /repos/o/r/issues/12/comments?per_page=100"
+
+
+def open_pr(api, sha, verdicts=()):
+    api.on(PR, Reply(body={"state": "open", "head": {"sha": sha}}))
+    api.on(
+        VERDICTS, Reply(body=[{"body": f"Review of {v}: approve, 0 blocking"} for v in verdicts])
+    )
 
 
 def push_pr_head(repo):
@@ -258,14 +272,14 @@ def push_pr_head(repo):
     return repo.git("rev-parse", "HEAD", cwd=wt)
 
 
-def review(gh, starter, live=()):
+def review(gh, starter, live=(), again=False):
     launches = launch.Launches("o/r", alive=lambda pid, program: pid in live)
-    return launch.reviewer(gh, "o/r", 12, start=starter, launches=launches)
+    return launch.reviewer(gh, "o/r", 12, start=starter, launches=launches, again=again)
 
 
 def test_reviewer_runs_codex_on_the_pr_head_in_its_own_worktree(api, gh, repo, capsys):
     sha = push_pr_head(repo)
-    api.on(PR, Reply(body={"state": "open", "head": {"sha": sha}}))
+    open_pr(api, sha, verdicts=["b" * 40])  # an older head's review doesn't count
     starter = Starter()
     assert review(gh, starter) == 0
     wt = repo.root / "proj-review-12"
@@ -288,22 +302,47 @@ def test_reviewer_runs_codex_on_the_pr_head_in_its_own_worktree(api, gh, repo, c
 
 def test_a_re_review_moves_the_worktree_to_the_new_head(api, gh, repo):
     old = push_pr_head(repo)
-    api.on(PR, Reply(body={"state": "open", "head": {"sha": old}}))
+    open_pr(api, old)
     review(gh, Starter())
     wt = repo.add_worktree("feature-2")
     repo.commit("more.txt", "more\n", cwd=wt)
     new = repo.git("rev-parse", "HEAD", cwd=wt)
     repo.git("push", "-q", "-f", "origin", "feature-2:refs/pull/12/head", cwd=wt)
-    api.on(PR, Reply(body={"state": "open", "head": {"sha": new}}))
+    open_pr(api, new, verdicts=[old])
     assert review(gh, Starter()) == 0
     assert repo.git("rev-parse", "HEAD", cwd=repo.root / "proj-review-12") == new
 
 
 def test_one_reviewer_per_pr(api, gh, repo, capsys):
     launch.Launches("o/r").record({"role": "reviewer", "number": 12, "pid": 11, "program": "codex"})
+    open_pr(api, "a" * 40)
     assert review(gh, Starter(), live={11}) == 1
     assert "already running" in capsys.readouterr().out
-    assert api.requests == []
+
+
+def test_a_head_being_reviewed_is_not_queued_again(api, gh, repo, capsys):
+    sha = "a" * 40
+    launch.Launches("o/r").record(
+        {"role": "reviewer", "number": 12, "pid": 11, "program": "codex", "sha": sha}
+    )
+    open_pr(api, sha)
+    assert review(gh, Starter(), live={11}) == 0
+    assert f"NOT NEEDED: a reviewer is already reviewing #12 at {sha[:7]}" in (
+        capsys.readouterr().out
+    )
+    assert launch.waiting("o/r") == []
+
+
+def test_a_reviewed_head_is_reviewed_again_only_when_asked(api, gh, repo, capsys):
+    sha = push_pr_head(repo)
+    open_pr(api, sha, verdicts=[sha])
+    starter = Starter()
+    assert review(gh, starter) == 0
+    assert f"NOT NEEDED: #12 at {sha[:7]} is already reviewed" in capsys.readouterr().out
+    assert starter.calls == [] and entries() == []
+    open_pr(api, sha, verdicts=[sha])
+    assert review(gh, starter, again=True) == 0
+    assert len(starter.calls) == 1
 
 
 def test_reviewer_refused_while_paused_or_for_a_closed_pr(api, gh, repo, capsys):

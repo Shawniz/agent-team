@@ -1,7 +1,7 @@
 """launch: start an engineer or reviewer session (SPEC 7.3, 7.4).
 
     agt launch engineer <issue> [resume|pr-feedback]
-    agt launch reviewer <pr>
+    agt launch reviewer <pr> [--again]
 
 New work: the issue must be labelled `ready`; launch picks a free engineer name (`eng-1`,
 `eng-2`, ...), claims the issue for it (`agt claim`), creates branch `issue-<N>-<slug>`
@@ -14,6 +14,8 @@ Reviewer: checks out the PR's head SHA, detached, in a worktree `<main>-review-<
 (reused and moved on a re-review) and starts `codex exec "$review-pr <N>"` there in the
 background, in Codex's workspace-write sandbox with network (writes outside the worktree
 and temp folders are refused by the OS). One reviewer per PR at a time; no other limit.
+A head SHA with a verdict already (`Review of <sha>:`), or being reviewed now, is NOT NEEDED
+(exit 0, nothing started); `--again` reviews it again, after the lead overrules a finding.
 
 Refused (exit 1, nothing changed) while paused (`agt pause`), at `team.maxEngineers` live
 engineer sessions (default 1), when the issue's session is already running, or while the
@@ -38,6 +40,7 @@ from pathlib import Path
 
 from agt import apps, claim, config, github, gitutil, session, state
 from agt.errors import AgtError
+from agt.handoff import VERDICT
 
 MODES = ("resume", "pr-feedback")
 LOG = "launches.log"
@@ -267,17 +270,11 @@ def reviewer(
     start: Callable[..., subprocess.Popen] = subprocess.Popen,
     launches: Launches | None = None,
     auto: bool = False,
+    again: bool = False,
 ) -> int:
     launches = launches or Launches(repo)
     if state.paused(repo):
         print(f"REFUSED: {repo} is paused (`agt resume` to allow launches)")
-        return 1
-    if any(e["number"] == number for e in launches.live("reviewer")):
-        wait_for(repo, "reviewer", number, None)
-        print(
-            f"REFUSED: a reviewer session for #{number} is already running; "
-            "agt watch starts it when that session ends"
-        )
         return 1
     pr = gh.get(f"/repos/{repo}/pulls/{number}")
     if pr["state"] != "open":
@@ -286,6 +283,21 @@ def reviewer(
     if waiting_on_owner(pr, number):
         return 1
     sha = pr["head"]["sha"]
+    running = [e for e in launches.live("reviewer") if e["number"] == number]
+    if any(e.get("sha") == sha for e in running) and not again:
+        print(f"NOT NEEDED: a reviewer is already reviewing #{number} at {sha[:7]}")
+        return 0
+    if running:
+        wait_for(repo, "reviewer", number, "again" if again else None)
+        print(
+            f"REFUSED: a reviewer session for #{number} is already running; "
+            "agt watch starts it when that session ends"
+        )
+        return 1
+    comments = gh.paginate(f"/repos/{repo}/issues/{number}/comments")
+    if not again and any(c["body"].startswith(f"{VERDICT}{sha}:") for c in comments):
+        print(f"NOT NEEDED: #{number} at {sha[:7]} is already reviewed (`--again` to redo it)")
+        return 0
     main = str(gitutil.main_checkout())
     gitutil.git("-C", main, "fetch", "-q", "origin", f"pull/{number}/head")
     path = gitutil.main_checkout().parent / f"{gitutil.main_checkout().name}-review-{number}"
@@ -349,10 +361,11 @@ def main(argv: list[str], prog: str = "agt launch") -> int:
     eng.add_argument("mode", nargs="?", choices=MODES)
     rev = sub.add_parser("reviewer", help="start review-pr (Codex) on a PR")
     rev.add_argument("pr", help="pull request number, or owner/name#number")
+    rev.add_argument("--again", action="store_true", help="review a reviewed head SHA again")
     args = parser.parse_args(argv)
     gh = github.GitHub(github.token())
     if args.role == "reviewer":
         repo, number = gitutil.issue_ref(args.pr, what="pull request")
-        return reviewer(gh, repo, number)
+        return reviewer(gh, repo, number, again=args.again)
     repo, number = gitutil.issue_ref(args.issue)
     return engineer(gh, repo, number, args.mode)
