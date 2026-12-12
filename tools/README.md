@@ -21,6 +21,7 @@ install under their old names, so skills and hooks keep working.
 | `agt guard` | Claude Code PreToolUse hook (`agt launch` wires it in): refuses recursive deletes (`rm -r`, `find -delete`, `git clean`) outside the session's folder, of the folder itself, of paths it can't resolve, or after a `cd`. |
 | `agt pause` / `agt resume` | Stop / allow new launches for the repo (a flag in `~/.local/state/agt/<owner>/<name>/`). Running sessions carry on. |
 | `agt pr-issue <pr>` | Fail unless the PR description closes an issue (`Closes #N`) that exists. |
+| `agt pr-update <pr>` | For the reviewer: exit 0 (UPDATE) if the head only merges the base in since the last approval, listing the merges to check with `git show --remerge-diff` and the round it keeps; else 1 (FULL REVIEW) with why. |
 | `pr-size [--base <ref>]` | Fail if the branch diff vs base is over `pr.maxLines` (default 500), skipping lockfiles, generated and binary files. |
 | `wt-done` / `--check` | Remove the worktree only if nothing would be lost: clean, pushed, PR open or merged, no real ignored files. Keeps the branch, never forces. |
 

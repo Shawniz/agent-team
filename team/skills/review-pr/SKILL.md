@@ -19,8 +19,9 @@ Usage: `review-pr <PR>`, run from a checkout of the project (the launcher starts
 
 1. `gh pr view <PR> --json number,title,body,headRefOid,closingIssuesReferences,comments`.
 2. Record **SHA** = `headRefOid`. You review this commit and nothing else.
-3. **ROUND** = 1 + the number of earlier verdict comments on this PR (`comments` whose body starts `Review of `, step 6). **LIMIT** = `git config -f .agentconfig --get team.reviewRounds` (default 2).
+3. **ROUND** = 1 + the number of earlier verdict comments on this PR (`comments` whose body starts `Review of `, step 6), not counting update ones (`: update of `). **LIMIT** = `git config -f .agentconfig --get team.reviewRounds` (default 2).
 4. If `closingIssuesReferences` is empty, the PR has no issue to review against: that alone is a blocking finding; go to step 6.
+5. `agt pr-update <PR>`. **UPDATE:** go to *Update review*. **FULL REVIEW:** carry on.
 
 ## 2. The issue, before the diff
 
@@ -68,6 +69,14 @@ Verdict: `changes-requested` if any finding is blocking, else `approve`. Problem
    - `Review of <SHA>: approve, 0 blocking, <m> suggestions (round <ROUND> of <LIMIT>).`
    - `Review of <SHA>: changes-requested, <n> blocking, <m> suggestions (round <ROUND> of <LIMIT>).`
    - Append, when they apply: `Issue problems for the lead: <one line each>.` / `Round limit reached with blocking findings: the lead decides.` (when ROUND ≥ LIMIT) / `Approval not eligible; verdict is chat-only.`
+
+## Update review
+
+Since your approval, the engineer only merged the base in to resolve a conflict. Review the resolution, not the PR again.
+
+1. For each merge `agt pr-update` lists, run the `git show --remerge-diff` it prints: what the resolution changed compared with git's own merge. Read the base's side of each conflicted file too.
+2. **Blocking** only: a resolution that drops or breaks either side's behaviour (this issue's criteria, or what the base's change did), a change beyond the conflicts, or a red required check (`gh pr checks <PR> --required`). Nothing else is raised again: the rest was approved.
+3. Post as step 6, with ROUND = the round `agt pr-update` printed, and the verdict line `Review of <SHA>: update of <approved SHA, 7 characters>, approve, 0 blocking, <m> suggestions (round <ROUND> of <LIMIT>).` (or `changes-requested, <n> blocking`).
 
 ## 7. When the review can't be posted
 

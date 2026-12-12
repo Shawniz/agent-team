@@ -13,6 +13,15 @@ from the issue it already fetches, so an unblocked launch costs no extra request
 of work already begun aren't held back. Not chosen: a text marker in the issue body (not
 shown by GitHub, and parsed by hand). Also: with several to start, the lead prefers issues
 whose Evidence files don't overlap work in progress, but never waits on it.
+## Re-review of a conflict update
+
+Follows "Merge conflicts go back to the PR's engineer". `agt pr-update` decides, by script,
+whether a new head only merges the base in since the last approval: a first-parent walk of
+merges whose other parents are all in the base. If so the reviewer checks only the
+resolution (`git show --remerge-diff`, git 2.36+), keeps the approved round, and marks the
+verdict `update of <sha>`; the handoff doesn't count it as a round. After changes were
+requested, or with any other commit, it's a full review. The approval is still a fresh one
+on the new SHA, as the ruleset requires.
 ## Merge conflicts go back to the PR's engineer
 
 For several engineers at once (the owner's aim: up to ~10). Overlapping files are normal in a
