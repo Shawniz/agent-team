@@ -63,9 +63,11 @@ def make(api):
     def make_watcher():
         etags = state.repo_dir("o/r") / watch.ETAGS
         gh = github.GitHub("t", api_url=api.url, sleep=lambda s: None, etag_file=etags)
-        return watch.Watcher(
+        w = watch.Watcher(
             gh, "o/r", engineer=ENGINEER, reviewer=REVIEWER, owner="o", clock=lambda: 1796724000.0
         )  # 2026-12-08T10:00:00Z
+        w.slots = lambda: (0, 0)  # no engineer slot free, unless a test says so
+        return w
 
     return make_watcher
 
@@ -444,3 +446,54 @@ def test_a_pr_merged_or_closed_is_an_event(api, make):
     api.on(comments_since(T0), Reply(body=[]))
     w.poll()
     assert removed == [12, 13]  # once
+
+
+READY = "GET /repos/o/r/issues?state=open&labels=ready&per_page=100"
+
+
+def poll_with_slots(api, make, slots, ready=()):
+    api.on(OPEN, Reply(body=[]))
+    api.on(since("issues", T0), Reply(body=[]))  # a later watcher starts from the cursor
+    api.on(comments_since(T0), Reply(body=[]))
+    api.on(READY, Reply(body=list(ready)))
+    w = make()
+    w.slots = lambda: slots
+    w.poll()
+    return w
+
+
+def test_a_free_engineer_slot_with_ready_work_waiting_is_an_event(api, make):
+    ready = [issue(5, "ready"), issue(6, "ready", "in-progress:eng-1"), issue(8, "ready")]
+    poll_with_slots(api, make, (1, 3), ready)
+    got = [(e["kind"], e["key"], e["data"]["ready"]) for e in events.Queue("o/r").pending()]
+    assert ("capacity", "capacity:3", [5, 8]) in got
+
+
+def test_capacity_is_raised_once_until_the_next_launch(api, make):
+    w = poll_with_slots(api, make, (1, 3), [issue(5, "ready")])
+    api.on(since("issues", T0), Reply(body=[]))
+    api.on(comments_since(T0), Reply(body=[]))
+    api.on(READY, Reply(body=[issue(5, "ready")]))
+    w.poll()
+    assert [k for k, _ in kinds()].count("capacity") == 1
+
+
+def test_no_free_slot_or_no_ready_work_is_no_event(api, make):
+    poll_with_slots(api, make, (0, 3))
+    assert READY not in [r["route"] for r in api.requests]  # not even asked
+    poll_with_slots(api, make, (2, 3), [issue(6, "ready", "in-progress:eng-1")])
+    assert "capacity" not in [k for k, _ in kinds()]
+
+
+def test_slots_count_live_engineer_sessions_against_the_limit(monkeypatch):
+    monkeypatch.setattr(watch.config, "cfg", lambda key, default: "3")
+    entries = [
+        {"role": "engineer", "pid": 1},
+        {"role": "engineer", "pid": 2},
+        {"role": "reviewer", "pid": 3, "program": "codex"},
+    ]
+    monkeypatch.setattr(watch.launch.Launches, "entries", lambda self: entries)
+    launches = watch.launch.Launches("o/r", alive=lambda pid, program: pid in (1, 3))
+    assert watch.engineer_slots("o/r", launches) == (2, 3)  # the live reviewer isn't counted
+    (state.repo_dir("o/r") / state.PAUSE_FLAG).touch()
+    assert watch.engineer_slots("o/r", launches) == (0, 3)
