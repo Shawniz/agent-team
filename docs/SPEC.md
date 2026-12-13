@@ -137,7 +137,7 @@ Port everything in `tools/legacy/` with the same behaviour and exit codes. The l
 | `agt as <role> -- <cmd>` | Run a command as a role: mint an installation token for that role's App, export `GH_TOKEN` (and git credentials + author `<app>[bot]`), exec the command |
 | `agt watch` | The poller (7.1) |
 | `agt claim <issue> <engineer>` / `agt release <issue>` | The claim lock (7.2) |
-| `agt launch engineer <issue>` / `agt launch reviewer <pr>` | The launcher (7.3) |
+| `agt launch engineer <issue>` / `agt launch reviewer <pr>` | The launcher (7.3); new work on an issue GitHub marks blocked by an open issue is refused (BLOCKED) |
 | `agt pause` / `agt resume` | Stop / allow new launches (a flag file; `watch` and `launch` respect it) |
 | `agt ask-lead <issue-or-pr> --body-file F` | Post an engineer's comment for the lead, starting with the marker `agt watch` wakes the lead for (7.1) |
 | `agt escalate <issue-or-pr> --decision ... --options ... --recommend ...` | Add `needs-owner` and a structured comment; print a terminal notice if interactive |
