@@ -330,3 +330,16 @@ def test_a_red_base_branch_holds_the_handoff(api, gh):
     serve(api, base_runs=[run("ci", conclusion="failure"), run("lint", status="in_progress")])
     s = handoff.gather(gh, "o/r", 9)
     assert "main is red (ci: failure): fix it before handing off" in s.problems()
+def test_an_update_after_approval_is_not_counted_as_a_round(api, gh):
+    serve(
+        api,
+        comments=[
+            verdict(OLD, "approve, 0 blocking, 0 suggestions (round 1 of 2).", 1),
+            verdict(
+                SHA, f"update of {OLD[:7]}, approve, 0 blocking, 0 suggestions (round 1 of 2).", 2
+            ),
+        ],
+    )
+    s = handoff.gather(gh, "o/r", 9)
+    assert s.rounds == 1
+    assert s.verdict.startswith(f"update of {OLD[:7]}, approve")
