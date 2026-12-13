@@ -330,6 +330,8 @@ def test_a_red_base_branch_holds_the_handoff(api, gh):
     serve(api, base_runs=[run("ci", conclusion="failure"), run("lint", status="in_progress")])
     s = handoff.gather(gh, "o/r", 9)
     assert "main is red (ci: failure): fix it before handing off" in s.problems()
+
+
 def test_an_update_after_approval_is_not_counted_as_a_round(api, gh):
     serve(
         api,

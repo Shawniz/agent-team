@@ -468,6 +468,10 @@ def poll_main(api, make, w=None):
     api.on(comments_since(T0), Reply(body=[]))
     w = w or make()
     w.watch_base = True
+    w.poll()
+    return w
+
+
 READY = "GET /repos/o/r/issues?state=open&labels=ready&per_page=100"
 
 
@@ -512,6 +516,8 @@ def test_unfinished_or_passing_checks_on_the_base_are_no_event(api, make):
     on_main(api, SHA2, [run("ci / test"), run("ci / lint", conclusion="skipped")])
     poll_main(api, make, w)
     assert main_events() == []
+
+
 def test_a_free_engineer_slot_with_ready_work_waiting_is_an_event(api, make):
     ready = [issue(5, "ready"), issue(6, "ready", "in-progress:eng-1"), issue(8, "ready")]
     poll_with_slots(api, make, (1, 3), ready)

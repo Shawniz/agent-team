@@ -139,6 +139,7 @@ class Watcher:
         self.cursor.setdefault("reviews_from", now)  # also for a cursor saved before PR events
         for pr in self.gh.paginate(f"/repos/{self.repo}/pulls?state=open"):
             self._pull(pr)
+        self._capacity()
         if self.watch_base:
             self._base()
         self._save()
@@ -159,8 +160,6 @@ class Watcher:
         elif not failed and "base_red" in self.cursor:
             del self.cursor["base_red"]
             self._add("main-green", f"main-green:{sha}", 0, {"sha": sha, "url": url})
-        self._capacity()
-        self._save()
 
     def _capacity(self) -> None:
         free, launched = self.slots()
