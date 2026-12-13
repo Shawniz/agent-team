@@ -13,6 +13,15 @@ from the issue it already fetches, so an unblocked launch costs no extra request
 of work already begun aren't held back. Not chosen: a text marker in the issue body (not
 shown by GitHub, and parsed by hand). Also: with several to start, the lead prefers issues
 whose Evidence files don't overlap work in progress, but never waits on it.
+## Free engineer slots are filled without waiting for a merge
+
+An engineer session ends as its PR opens, freeing a slot, but the lead only went back to the
+ready issues on `pr-closed` or `resumed`; a launch refused at `team.maxEngineers` was dropped.
+With several engineers, ready work would sit until the owner merged something. `agt watch`
+now raises `capacity` when a slot is free (fewer live engineer sessions than the limit, not
+paused) and unclaimed ready issues exist, once per launch-log length, so once until the next
+launch. The lead fills it as on `pr-closed`. Not chosen: queueing refused launches to start
+automatically, which would bypass the lead's choice of which issue next (overlap, blockers).
 ## Re-review of a conflict update
 
 Follows "Merge conflicts go back to the PR's engineer". `agt pr-update` decides, by script,

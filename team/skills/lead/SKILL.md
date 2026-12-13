@@ -75,9 +75,9 @@ The reviewer approved the PR's current head SHA and every required check is gree
 2. `agt handoff <PR>`. None of its decisions may still need the owner: one that meets an escalation test and hasn't been answered is escalated now (top of this skill), not handed off. `--owner-decision "<decision> (answered: <link>)"` only restates an escalation the owner already answered, for the merge record.
 3. If it prints NOT READY, the PR isn't merge-ready after all: handle each problem it lists in the section above that covers it.
 
-## 9. Capacity freed (`pr-closed`, `resumed`)
+## 9. Capacity freed (`pr-closed`, `resumed`, `capacity`)
 
-A PR was merged or closed, or the owner ran `agt resume` after a pause.
+A PR was merged or closed, the owner ran `agt resume` after a pause, or an engineer slot is free with ready issues waiting (`capacity`: go to step 2).
 
 1. **PR merged or closed:** `agt release <N>` for the issue it closes (its `Closes #N`), freeing the claim. A PR closed unmerged: decide whether the issue goes back to an engineer (section 3) or needs the issue changed (**draft-issue**); record which.
 2. List the ready issues without a claim (`gh issue list --label ready`, those with no `in-progress:*` label) and delegate the oldest (section 3), as far as the limits allow.
