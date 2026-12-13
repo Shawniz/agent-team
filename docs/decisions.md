@@ -26,6 +26,7 @@ from the issue it already fetches, so an unblocked launch costs no extra request
 of work already begun aren't held back. Not chosen: a text marker in the issue body (not
 shown by GitHub, and parsed by hand). Also: with several to start, the lead prefers issues
 whose Evidence files don't overlap work in progress, but never waits on it.
+
 ## Free engineer slots are filled without waiting for a merge
 
 An engineer session ends as its PR opens, freeing a slot, but the lead only went back to the
