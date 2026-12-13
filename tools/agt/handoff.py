@@ -61,6 +61,7 @@ class Summary:
     criteria: list[tuple[bool, str]] = field(default_factory=list)
     suggestions: list[tuple[str, str, str]] = field(default_factory=list)  # path, link, text
     handed_off: str | None = None  # link to an earlier handoff of this SHA
+    base_failed: dict[str, str] = field(default_factory=dict)  # failed checks on the base
 
     def problems(self) -> list[str]:
         found = []
@@ -68,6 +69,9 @@ class Summary:
             found.append(f"the PR is {self.state}")
         if self.draft:
             found.append("the PR is a draft")
+        if self.base_failed:
+            failed = ", ".join(f"{n}: {c}" for n, c in self.base_failed.items())
+            found.append(f"{self.base} is red ({failed}): fix it before handing off")
         if not self.issues:
             found.append("the PR links no issue it closes")
         if not self.approved:
@@ -151,6 +155,19 @@ def _checks(gh: github.GitHub, repo: str, base: str, sha: str) -> list[Check]:
     return checks
 
 
+def failed(runs: list[dict]) -> dict[str, str]:
+    """The checks that finished failing (latest run per name); unfinished ones don't count."""
+    latest: dict[str, dict] = {}
+    for r in runs:
+        if r["name"] not in latest or r["id"] > latest[r["name"]]["id"]:
+            latest[r["name"]] = r
+    return {
+        name: r["conclusion"]
+        for name, r in latest.items()
+        if r["status"] == "completed" and r["conclusion"] not in PASSING
+    }
+
+
 def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
     pr = gh.get(f"/repos/{repo}/pulls/{number}")
     sha, base, body = pr["head"]["sha"], pr["base"]["ref"], pr["body"] or ""
@@ -176,6 +193,9 @@ def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
         criteria=criteria(body),
         suggestions=suggestions(gh.paginate(f"/repos/{repo}/pulls/{number}/comments"), sha),
         handed_off=earlier[0] if earlier else None,
+        base_failed=failed(
+            gh.get(f"/repos/{repo}/commits/{base}/check-runs?per_page=100")["check_runs"]
+        ),
     )
 
 

@@ -195,7 +195,7 @@ Handbook: principles only (small PRs; issue precision; tests prove criteria; no 
 ## 7. Orchestration
 
 ### 7.1 Watcher (`agt watch`)
-Polls every `watch.interval` seconds, ETag-conditional. Watches: issues labelled `needs-triage`; `ready` issues without a claim; PRs needing review (new SHA without a review on it); submitted reviews; completed check suites; open PRs that conflict with their base (`pr-conflict`, once per head SHA); a free engineer slot while ready issues are unclaimed (`capacity`); `needs-owner` items the owner has answered (comment by the owner or label removed); the owner's comments and reviews on a PR. Writes each change as a JSON event to a local queue (`~/.local/state/agt/<repo>/events/`), dedupes, and wakes the lead only when the queue is non-empty (**VERIFY** the best way to run a headless Claude session with a skill). State survives restarts and laptop sleep; on wake it catches up rather than replaying everything.
+Polls every `watch.interval` seconds, ETag-conditional. Watches: issues labelled `needs-triage`; `ready` issues without a claim; PRs needing review (new SHA without a review on it); submitted reviews; completed check suites; open PRs that conflict with their base (`pr-conflict`, once per head SHA); a free engineer slot while ready issues are unclaimed (`capacity`); failed checks on the default branch's head (`main-red`, once per red spell; `main-green` when it passes again); `needs-owner` items the owner has answered (comment by the owner or label removed); the owner's comments and reviews on a PR. Writes each change as a JSON event to a local queue (`~/.local/state/agt/<repo>/events/`), dedupes, and wakes the lead only when the queue is non-empty (**VERIFY** the best way to run a headless Claude session with a skill). State survives restarts and laptop sleep; on wake it catches up rather than replaying everything.
 
 ### 7.2 Claim lock
 `agt claim` adds `in-progress:<engineer>` to the issue (fails if any `in-progress:*` exists). `agt release` removes it when the PR merges/closes or work is abandoned. **VERIFY** whether issues can be assigned to an App's bot user; labels are the default either way.
@@ -216,6 +216,8 @@ When the reviewer approves the current SHA and required checks pass, the lead ru
 - Acceptance criteria: ticked, with covering tests (from the PR body)
 - The reviewer's suggestions on that SHA, with links (or "none"): the owner replies on one to have it done
 - Owner decisions already answered for this work, with links (or "none"); an open one is escalated, not handed off
+
+No handoff while a check is failing on the default branch: changes that passed on their own broke together. `agt watch` raises `main-red` (the lead files the fix first) and `main-green` (the lead hands off what waited). The project's CI must run on pushes to the default branch.
 
 ## 9. GitHub configuration (`agt setup`)
 
