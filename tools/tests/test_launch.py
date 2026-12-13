@@ -37,8 +37,10 @@ def labels(*names):
     return [{"name": n} for n in names]
 
 
-def issue(*names, title="Fix the login page"):
-    return Reply(body={"title": title, "labels": labels(*names), "state": "open"})
+def issue(*names, title="Fix the login page", blocked_by=0):
+    deps = {"blocked_by": blocked_by, "total_blocked_by": blocked_by + 1}
+    body = {"title": title, "labels": labels(*names), "state": "open"}
+    return Reply(body=body | {"issue_dependencies_summary": deps})
 
 
 BOT = apps.Identity(
@@ -153,6 +155,25 @@ def test_a_refused_claim_starts_nothing(api, gh, repo, capsys):
     assert run(gh, starter) == 1
     assert "already claimed by eng-9" in capsys.readouterr().out
     assert starter.calls == [] and entries() == []
+
+
+BLOCKERS = "GET /repos/o/r/issues/7/dependencies/blocked_by?per_page=100"
+
+
+def test_an_issue_blocked_by_an_open_issue_waits(api, gh, repo, capsys):
+    api.on(ISSUE, issue("ready", blocked_by=1))
+    api.on(BLOCKERS, Reply(body=[{"number": 5, "state": "open"}, {"number": 4, "state": "closed"}]))
+    starter = Starter()
+    assert run(gh, starter) == 1
+    assert "BLOCKED: #7 waits on #5" in capsys.readouterr().out
+    assert starter.calls == [] and entries() == []
+    assert [r["route"] for r in api.requests] == [ISSUE, BLOCKERS]  # not claimed
+
+
+def test_resuming_blocked_work_already_started_is_allowed(api, gh, repo):
+    push_branch(repo, "issue-7-fix")
+    api.on(ISSUE, issue("ready", "in-progress:eng-1", blocked_by=1))
+    assert run(gh, Starter(), mode="resume") == 0
 
 
 def push_branch(repo, branch):

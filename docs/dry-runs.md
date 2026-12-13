@@ -330,6 +330,23 @@ issue and PR with `agt setup --files`, as gap 18 meant it to.
     owner merges, and the pre-merge stand-in already made the same comparison. Fix (#58):
     draft-issue promises no after-merge checks.
 
+## Issue #36 on 0.1.11: verification run
+
+After 0.1.11 (gaps 2, 19, 21, 22, 23, 24). The owner filed #36 ("Can't fix a typo in a task's
+title"). The lead triaged it to `ready` with four criteria, all checkable before merge
+(19, 24); eng-1 opened PR #37 (+78/−4) with each criterion and its test on the checkbox line
+(21); the reviewer approved in round 1 with no findings; the handoff listed the criteria
+whole. No questions to the lead, no intervention. The owner merged; on `pr-closed` the lead
+released the claim and the review worktree was removed.
+
+- Gap 2: no session searched the home folder (26 Claude shell calls and the reviewer's
+  Codex calls checked in their transcripts); the lead and the reviewer found agent-team with
+  `realpath`.
+- Gap 22: `agt doctor` as the engineer bot printed `ok, except bypass actors`.
+- Gap 23 wasn't exercised: no comment named an engineer.
+
+Result: **passed**, no new gaps.
+
 ## Open after phase 8
 
 Gaps 1 (form vs issue-lint, template trim), 2 (macOS "access data from other apps" prompt,

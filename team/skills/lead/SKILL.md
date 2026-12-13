@@ -32,7 +32,7 @@ Run **draft-issue** in improve mode on it. It ends READY, NEEDS INFO, SPLIT or D
 
 ## 3. Ready issue without a claim
 
-`agt launch engineer <N>` (it claims the issue, makes the worktree and starts **work-issue**). Delegate the oldest ready issue first.
+`agt launch engineer <N>` (it claims the issue, makes the worktree and starts **work-issue**). Delegate the oldest ready issue first. With several to start, prefer issues whose Evidence files don't overlap the ones in progress; when only overlapping ones are left, start them anyway (a conflict goes back to its engineer). BLOCKED means GitHub marks it blocked by an open issue: leave it; it's started once that issue closes (section 9).
 
 ## 4. Question from an engineer
 
