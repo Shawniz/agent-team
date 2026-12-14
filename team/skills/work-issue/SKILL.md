@@ -17,7 +17,7 @@ Usage:
 - `/work-issue <N> pr-feedback`: address the reviewer's findings on this issue's open PR.
 - `/work-issue <N> update`: this issue's open PR conflicts with its base; bring the base in and resolve.
 
-Mechanical steps are `agt` commands (`wt-check`, `agt routine`, `run-checks`, `pr-size`, `wt-done`). Run them and act on their exit code; do not reimplement or work around them. If `wt-check` is not found, stop and report that `agt` is not installed (`docs/setup.md` in agent-team).
+Mechanical steps are `agt` commands (`wt-check`, `agt routine`, `run-checks`, `pr-size`, `pr-issue`, `wt-done`). Run them and act on their exit code; do not reimplement or work around them. If `wt-check` is not found, stop and report that `agt` is not installed (`docs/setup.md` in agent-team).
 
 **Identity:** run every GitHub action (`gh ...`, `git push`) as `agt as engineer -- <command>`. **ENGINEER** is your name in the claim label `in-progress:<ENGINEER>`: the one `agt launch` started you with, or `engineer` in a session started by hand.
 
@@ -110,7 +110,7 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 ## Phase 6 - Deliver
 
 1. `run-checks` and `pr-size` must both pass. Push with `agt as engineer -- git push -u origin MY_BRANCH` (always name the branch explicitly).
-2. Open the PR with `agt as engineer -- gh pr create`, linking the issue (`Closes #<N>`). Keep the body to one screen, with these sections:
+2. Open the PR with `agt as engineer -- gh pr create`. Keep the body to one screen: its first line is `Closes #<N>`, then these sections:
    - **Summary:** what changed and why, 2-3 sentences.
    - **Acceptance criteria:** each criterion from the issue, ticked, with the test that covers it, all on the checkbox line; longer evidence (command output) goes indented below it, so the handoff still reads whole.
    - **Design:** the option chosen and the main alternative rejected, 2-3 lines; if the lead approved the plan, link that comment.
@@ -118,8 +118,9 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
    - **Follow-ups:** out-of-scope problems found, one per line: what's wrong and its evidence (`file:line`, error text). Written so the lead can file them with `draft-issue` without redoing the investigation.
    - **Interventions:** each time the lead or owner stepped in, one line each, tagged `rubber-stamp`, `docs-gap`, `misunderstood-issue`, `real-problem` or `taste`.
    - **Proposed lessons:** from phase 7, if any.
-3. Wait for CI without tight polling: `agt as engineer -- gh pr checks MY_BRANCH --required --watch --interval 30`. If a check fails, reproduce it locally with `run-checks` where possible, fix it, push, and wait again. If CI fails on something `run-checks` passes, say so in the PR: the local and CI checks have drifted.
-4. Delivery ends here: the PR is ready for review with required checks green. The reviewer picks it up.
+3. `agt pr-issue <PR>`. If it fails, fix the body with `agt as engineer -- gh pr edit <PR> --body-file <file>` and run it again.
+4. Wait for CI without tight polling: `agt as engineer -- gh pr checks MY_BRANCH --required --watch --interval 30`. If a check fails, reproduce it locally with `run-checks` where possible, fix it, push, and wait again. If CI fails on something `run-checks` passes, say so in the PR: the local and CI checks have drifted.
+5. Delivery ends here: the PR is ready for review with required checks green. The reviewer picks it up.
 
 ## pr-feedback mode
 
@@ -127,7 +128,7 @@ Review `git diff $(git merge-base HEAD origin/HEAD)...HEAD` against this checkli
 2. **Blocking** findings: fix each in scope (phases 4-5 apply). If you think one is wrong, reply with your evidence and send the disagreement to the lead; don't leave it silently unfixed.
 3. **Suggestions:** fix the ones worth it in scope; reply to the rest with one line on why not.
 4. Push. The new SHA is the request for re-review. Reply to each finding saying what changed (or why not), with the commit.
-5. Wait for CI as in phase 6 step 3.
+5. Wait for CI as in phase 6 step 4.
 
 ## update mode
 
@@ -137,7 +138,7 @@ The PR no longer merges into its base: another PR changed the same lines first.
 2. For each conflict, read what the other side changed and why: `git log --merge -p -- <file>` and the PR that commit came from. Resolve so both hold: the other PR's behaviour and this issue's criteria. Change nothing beyond the conflicts.
 3. If they can't both hold (the other change contradicts this issue's design or criteria), don't pick a side: `git merge --abort` and send it to the lead with both changes.
 4. `run-checks` must pass. Push, then reply on the PR: merged `<base>` after #<other PR>, and one line per conflicted file on how it was resolved.
-5. Wait for CI as in phase 6 step 3.
+5. Wait for CI as in phase 6 step 4.
 
 ## Phase 7 - Lessons
 
