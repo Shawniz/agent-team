@@ -30,6 +30,7 @@ from agt.errors import AgtError
 from agt.pr_issue import closing_refs
 
 VERDICT = "Review of "
+UPDATE = re.compile(r"^update of [0-9a-f]+, ")  # an update review's verdict starts so
 MARKER = "<!-- agt:handoff {sha} -->"
 PASSING = {"success", "neutral", "skipped"}  # conclusions GitHub counts as passing
 SECTION = re.compile(r"^\s*(?:#{1,6}\s+(.+?)|\*\*([^*]+?)\*\*.*?)\s*$")  # heading or **Label:**
@@ -78,7 +79,10 @@ class Summary:
             found.append(f"no approving review on the head SHA {self.sha}")
         if self.verdict is None:
             found.append(f"no reviewer verdict on the head SHA {self.sha}")
-        elif not self.verdict.startswith("approve,") or "not eligible" in self.verdict:
+        elif (
+            not UPDATE.sub("", self.verdict, count=1).startswith("approve,")
+            or "not eligible" in self.verdict
+        ):
             found.append(f"the verdict on {self.sha} is not an approve: {self.verdict}")
         if not self.checks:
             found.append(f"no required checks on {self.base}")

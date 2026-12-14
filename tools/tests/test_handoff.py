@@ -345,3 +345,16 @@ def test_an_update_after_approval_is_not_counted_as_a_round(api, gh):
     s = handoff.gather(gh, "o/r", 9)
     assert s.rounds == 1
     assert s.verdict.startswith(f"update of {OLD[:7]}, approve")
+    assert not [p for p in s.problems() if "verdict" in p]  # an update approval hands off
+
+
+def test_an_update_that_requests_changes_is_not_an_approve(api, gh):
+    serve(
+        api,
+        comments=[
+            verdict(OLD, "approve, 0 blocking, 0 suggestions (round 1 of 2).", 1),
+            verdict(SHA, f"update of {OLD[:7]}, changes-requested, 1 blocking (round 1 of 2).", 2),
+        ],
+    )
+    s = handoff.gather(gh, "o/r", 9)
+    assert f"the verdict on {SHA} is not an approve: update of" in " ".join(s.problems())
