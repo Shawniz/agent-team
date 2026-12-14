@@ -15,6 +15,7 @@ RULES = "GET /repos/o/r/rules/branches/main?per_page=100"
 RUNS = f"GET /repos/o/r/commits/{SHA}/check-runs?per_page=100"
 STATUS = f"GET /repos/o/r/commits/{SHA}/status"
 FINDINGS = "GET /repos/o/r/pulls/9/comments?per_page=100"
+LEAD = "agt-lead[bot]"
 
 BODY = """**Summary:** Fix the thing.
 
@@ -232,10 +233,13 @@ def test_a_closed_draft_pr_without_an_issue_lists_each_problem(api, gh):
 
 
 POST = "POST /repos/o/r/issues/9/comments"
+GRAPHQL = "POST /graphql"
 
 
 def handoff_run(gh, banners, decision="none"):
-    return handoff.handoff(gh, "o/r", 9, decision, banner=lambda t, m: banners.append((t, m)))
+    return handoff.handoff(
+        gh, "o/r", 9, decision, lead=LEAD, banner=lambda t, m: banners.append((t, m))
+    )
 
 
 def test_posts_the_summary_once_and_shows_a_banner(api, gh, capsys):
@@ -246,7 +250,8 @@ def test_posts_the_summary_once_and_shows_a_banner(api, gh, capsys):
     assert api.requests[-1]["route"] == POST
     assert api.requests[-1]["body"]["body"] == (
         f"<!-- agt:handoff {SHA} -->\n"
-        "@o **Ready for your merge decision:** [Fix the thing](https://github.com/o/r/pull/9)\n\n"
+        "@o **Ready for your merge decision:** [Fix the thing](https://github.com/o/r/pull/9)"
+        f" at head `{SHA}`\n\n"
         "- **Closes:** o/r#7\n"
         "- **Review:** approve, 0 blocking, 1 suggestions (round 2 of 2)."
         f" SHA reviewed: `{SHA}`. Rounds taken: 2.\n"
@@ -300,12 +305,44 @@ def test_the_same_sha_is_handed_off_only_once(api, gh, capsys):
     assert banners == []
 
 
-def test_a_handoff_of_an_older_sha_does_not_count(api, gh):
-    older = {"id": 4, "body": f"<!-- agt:handoff {OLD} -->\n...", "html_url": "x"}
-    serve(api, comments=[verdict(SHA, "approve, 0 blocking, 0 suggestions (round 1 of 2)."), older])
+def handed_off(cid, sha, login=LEAD):
+    body = f"<!-- agt:handoff {sha} -->\n@o **Ready for your merge decision:** ..."
+    return {"id": cid, "node_id": f"IC_{cid}", "user": {"login": login}, "body": body}
+
+
+def test_a_handoff_of_an_older_sha_does_not_count_and_is_hidden_as_outdated(api, gh):
+    older = handed_off(4, OLD)
+    forged = handed_off(6, OLD, login="mallory")  # not the lead's: left alone
+    approve = verdict(SHA, "approve, 0 blocking, 0 suggestions (round 1 of 2).")
+    serve(api, comments=[approve, older, forged])
+    api.on(GRAPHQL, Reply(body={"data": {"minimizeComment": {}}}))
+    api.on("PATCH /repos/o/r/issues/comments/4", Reply(body={}))
     api.on(POST, Reply(201, {"html_url": "y"}))
     assert handoff_run(gh, []) == 0
-    assert api.requests[-1]["route"] == POST
+    routes = [r["route"] for r in api.requests]
+    assert routes[-3:] == [GRAPHQL, "PATCH /repos/o/r/issues/comments/4", POST]
+    minimize = api.requests[-3]["body"]
+    assert minimize["variables"] == {"id": "IC_4"}
+    assert "classifier: OUTDATED" in minimize["query"]
+    assert api.requests[-2]["body"]["body"] == (
+        f"<!-- agt:handoff-outdated {OLD} -->\n"
+        f"**Outdated:** this handoff was for `{OLD}`; the head is now `{SHA}`. "
+        "Don't merge on it: wait for a handoff of the new head.\n\n"
+        "@o **Ready for your merge decision:** ..."
+    )
+
+
+def test_hidden_handoffs_are_not_hidden_again(api, gh):
+    hidden = {**handed_off(4, OLD), "body": f"<!-- agt:handoff-outdated {OLD} -->\n..."}
+    assert handoff.outdated([hidden, handed_off(5, SHA)], SHA) == []
+
+
+def test_a_failed_minimize_leaves_the_handoff_unedited(api, gh):
+    errors = [{"message": "Resource not accessible by integration"}]
+    api.on(GRAPHQL, Reply(body={"data": None, "errors": errors}))
+    with pytest.raises(github.GitHubError, match="Resource not accessible"):
+        handoff.hide(gh, "o/r", handed_off(4, OLD), SHA)
+    assert [r["route"] for r in api.requests] == [GRAPHQL]
 
 
 def test_a_failed_banner_fails_after_posting(api, gh):
@@ -316,7 +353,7 @@ def test_a_failed_banner_fails_after_posting(api, gh):
         raise AgtError("notification failed: no")
 
     with pytest.raises(AgtError, match="handoff posted on o/r#9, but notification"):
-        handoff.handoff(gh, "o/r", 9, banner=broken)
+        handoff.handoff(gh, "o/r", 9, lead=LEAD, banner=broken)
     assert api.requests[-1]["route"] == POST
 
 

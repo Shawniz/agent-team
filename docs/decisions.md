@@ -2,6 +2,22 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## A handoff for an older head is hidden as outdated
+
+A handoff stayed on the PR after its head moved, looking current: PR #44 was merged on a
+head never handed off. Now, when `agt watch` sees a PR's head move (per-PR heads in its
+cursor; updated only after the move is handled, so a failure retries), it hides the lead's
+handoffs for other SHAs: GraphQL `minimizeComment` with classifier OUTDATED, then an edit
+that puts **Outdated:** (old and new SHA) at the top and renames the marker, so the comment
+no longer counts as a handoff and isn't hidden twice. `agt handoff` does the same for the
+PR's other handoffs whenever it runs on a ready PR, which covers a head first seen by a
+fresh watcher. The handoff text now names its head SHA. Watch and handoff both act as the
+lead's bot, the author of the handoffs; comments by others with the marker are left alone.
+Not chosen: only in `agt handoff` (misses #44, where no new handoff came before the merge);
+deleting the old handoff (loses the record). VERIFY on the sandbox: that the lead App's
+installation token (Pull requests: write) may call `minimizeComment` on its own comment,
+and may edit it (PATCH issues/comments), and that GitHub shows it collapsed as outdated.
+
 ## A red base branch: fix first, hold handoffs
 
 Changes that each pass CI and merge cleanly can still break the default branch together;
