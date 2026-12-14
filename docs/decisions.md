@@ -2,6 +2,12 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## Engineers put `Closes #N` first and check it before CI
+
+In a sandbox run, 3 of 4 engineer PRs opened without `Closes #<N>`: work-issue gave it only as a
+parenthetical before the section list, which engineers followed. `pr-checks / pr-issue` caught
+each one and the lead sent it back. Now `Closes #<N>` is the body's first line, and the engineer
+runs `agt pr-issue <PR>` right after opening and fixes the body before waiting for CI.
 ## The reviewer's launch fetches the base, not `agt pr-update`
 
 In a live run `agt pr-update` failed inside Codex's workspace-write sandbox: a worktree's git
