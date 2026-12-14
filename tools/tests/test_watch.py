@@ -11,6 +11,7 @@ from agt import events, github, state, watch
 from agt.errors import AgtError
 
 ENGINEER = "agt-engineer[bot]"
+LEAD = "agt-lead[bot]"
 REVIEWER = "agt-reviewer[bot]"
 PULLS = "GET /repos/o/r/pulls?state=open&per_page=100"
 T0 = "2026-12-08T10:00:00Z"
@@ -64,8 +65,14 @@ def make(api):
         etags = state.repo_dir("o/r") / watch.ETAGS
         gh = github.GitHub("t", api_url=api.url, sleep=lambda s: None, etag_file=etags)
         w = watch.Watcher(
-            gh, "o/r", engineer=ENGINEER, reviewer=REVIEWER, owner="o", clock=lambda: 1796724000.0
-        )  # 2026-12-08T10:00:00Z
+            gh,
+            "o/r",
+            lead=LEAD,
+            engineer=ENGINEER,
+            reviewer=REVIEWER,
+            owner="o",
+            clock=lambda: 1796724000.0,  # 2026-12-08T10:00:00Z
+        )
         w.watch_base = False  # the base branch's checks, unless a test says so
         w.slots = lambda: (0, 0)  # no engineer slot free, unless a test says so
         return w
@@ -99,7 +106,13 @@ def test_first_run_reports_open_issues_needing_the_lead(api, make):
 
 def test_first_run_starts_comments_from_now(api, make):
     w = first_poll(api, make)
-    assert w.cursor == {"issues": T0, "comments": T0, "reviews_from": T0, "needs_owner": []}
+    assert w.cursor == {
+        "issues": T0,
+        "comments": T0,
+        "reviews_from": T0,
+        "needs_owner": [],
+        "heads": {},
+    }
     assert routes_of(api) == [OPEN, PULLS]
 
 
@@ -202,7 +215,13 @@ def test_closing_a_needs_owner_item_is_not_an_answer(api, make):
 def test_cursor_and_etags_are_saved_after_each_poll(api, make):
     w = first_poll(api, make, issue(1, "bug"))
     saved = json.loads((w.state / "watch.json").read_text())
-    assert saved == {"issues": T0, "comments": T0, "reviews_from": T0, "needs_owner": []}
+    assert saved == {
+        "issues": T0,
+        "comments": T0,
+        "reviews_from": T0,
+        "needs_owner": [],
+        "heads": {},
+    }
     assert (w.state / "etags.json").is_file()
 
 
@@ -413,6 +432,59 @@ def test_a_pr_that_conflicts_with_its_base_is_an_event(api, make):
     pending = poll_prs(api, make, pull(12), pull(13), pull(14), pull(15, draft=True))
     conflicts = [(e["number"], e["key"]) for e in pending if e["kind"] == "pr-conflict"]
     assert conflicts == [(12, f"pr-conflict:12:{SHA}")]
+
+
+def handed_off(cid, sha, login=LEAD):
+    body = f"<!-- agt:handoff {sha} -->\n@o **Ready for your merge decision:** ..."
+    return {"id": cid, "node_id": f"IC_{cid}", "user": {"login": login}, "body": body}
+
+
+def poll_again(api, w, *pulls):
+    api.replies[PULLS] = [Reply(body=list(pulls))]
+    api.on(since("issues", T0), Reply(body=[]))
+    api.on(comments_since(T0), Reply(body=[]))
+    w.poll()
+
+
+HIDE = ["POST /graphql", "PATCH /repos/o/r/issues/comments/5"]
+
+
+def test_a_handoff_for_a_head_the_pr_moved_past_is_hidden_as_outdated(api, make):
+    on_pr(api, 12)
+    on_pr(api, 13)
+    poll_prs(api, make, pull(12), pull(13))  # first sight: heads recorded, no comments read
+    w = make()
+    assert w.cursor["heads"] == {"12": SHA, "13": SHA}
+    on_pr(api, 12, sha=SHA2)  # #12's head moved (say, main merged in); #13's didn't
+    on_pr(api, 13)
+    api.on(
+        "GET /repos/o/r/issues/12/comments?per_page=100",
+        Reply(body=[handed_off(5, SHA), handed_off(6, SHA, login="mallory")]),
+    )
+    api.on("POST /graphql", Reply(body={"data": {"minimizeComment": {}}}))
+    api.on("PATCH /repos/o/r/issues/comments/5", Reply(body={}))
+    poll_again(api, w, pull(12, SHA2), pull(13))
+    routes = routes_of(api)
+    assert [r for r in routes if r in HIDE or "/comments?per_page" in r] == [
+        "GET /repos/o/r/issues/12/comments?per_page=100",
+        *HIDE,
+    ]
+    assert api.requests[routes.index("POST /graphql")]["body"]["variables"] == {"id": "IC_5"}
+    patched = api.requests[routes.index(HIDE[1])]["body"]["body"]
+    assert patched.startswith(f"<!-- agt:handoff-outdated {SHA} -->\n**Outdated:**")
+    assert w.cursor["heads"] == {"12": SHA2, "13": SHA}
+
+
+def test_a_failed_hide_is_tried_again_at_the_next_poll(api, make):
+    on_pr(api, 12)
+    poll_prs(api, make, pull(12))
+    w = make()
+    on_pr(api, 12, sha=SHA2)
+    api.on("GET /repos/o/r/issues/12/comments?per_page=100", Reply(body=[handed_off(5, SHA)]))
+    api.on("POST /graphql", Reply(body={"data": None, "errors": [{"message": "no"}]}))
+    with pytest.raises(github.GitHubError, match="no"):
+        poll_again(api, w, pull(12, SHA2))
+    assert w.cursor["heads"] == {"12": SHA}  # so the next poll sees the move again
 
 
 def test_a_cursor_saved_before_pr_events_starts_reviews_from_now(api, make):

@@ -17,6 +17,9 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     checks-done     every check run on an open PR's head SHA has completed
     main-red        a check failed on the default branch's head, once per red spell (data:
                     failed); main-green when it passes again. While red, `agt handoff` holds.
+    (no event)      a PR's head moved since the last poll: the lead's handoffs for an older
+                    head are hidden as outdated (`handoff.hide`), as the lead, whose they
+                    are. A move isn't seen at a PR's first sight; a failure retries next poll
     pr-conflict     an open, non-draft PR can't be merged into its base (GitHub's
                     mergeable is false), once per head SHA; GitHub may need a poll or two
                     to work it out after the base moves
@@ -70,6 +73,7 @@ class Watcher:
         gh: github.GitHub,
         repo: str,
         *,
+        lead: str,
         engineer: str,
         reviewer: str,
         owner: str,
@@ -78,6 +82,7 @@ class Watcher:
     ) -> None:
         self.gh = gh
         self.repo = repo
+        self.lead = lead  # the lead bot's login (this watcher's own)
         self.engineer = engineer  # the engineer bot's login
         self.reviewer = reviewer  # the reviewer bot's login
         self.owner = owner
@@ -137,8 +142,11 @@ class Watcher:
             self._comments(needs_owner)
         self.cursor["needs_owner"] = sorted(needs_owner)
         self.cursor.setdefault("reviews_from", now)  # also for a cursor saved before PR events
+        heads: dict[str, str] = {}
         for pr in self.gh.paginate(f"/repos/{self.repo}/pulls?state=open"):
             self._pull(pr)
+            self._head(pr, heads)
+        self.cursor["heads"] = heads  # only after every move is handled: a failure retries
         self._capacity()
         if self.watch_base:
             self._base()
@@ -238,6 +246,14 @@ class Watcher:
             checks = {c["name"]: c["conclusion"] for c in runs}
             self._add("checks-done", f"checks-done:{n}:{sha}", n, {**data, "checks": checks})
 
+    def _head(self, pr: dict, heads: dict[str, str]) -> None:
+        """Hide handoffs for an older head once a PR's head moves (not at first sight)."""
+        n, sha = str(pr["number"]), pr["head"]["sha"]
+        seen = self.cursor.get("heads", {}).get(n)
+        if seen is not None and seen != sha:
+            handoff.hide_outdated(self.gh, self.repo, pr["number"], sha, self.lead)
+        heads[n] = sha
+
     def _comments(self, needs_owner: set[int]) -> None:
         since = quote(self.cursor["comments"])
         path = f"/repos/{self.repo}/issues/comments?sort=updated&direction=asc&since={since}"
@@ -331,6 +347,7 @@ def main(argv: list[str], prog: str = "agt watch") -> int:
             expires[0] = datetime.fromisoformat(fresh.expires_at)
 
     bots = {role: apps.bot_login(role) for role in ("engineer", "reviewer")}
+    bots["lead"] = lead.login
     here = not args.repo or args.repo == gitutil.github_repo()  # review worktrees are local
     cleanup = launch.remove_review_worktree if here else (lambda n: None)
     watcher = Watcher(gh, repo, **bots, owner=repo.split("/")[0], closed=cleanup)

@@ -186,3 +186,16 @@ def test_set_token_is_used_from_the_next_request(api, gh):
         "Bearer secret-token",
         "Bearer fresh",
     ]
+
+
+def test_graphql_posts_the_query_and_returns_its_data(api, gh):
+    api.on("POST /graphql", Reply(body={"data": {"viewer": {"login": "x"}}}))
+    assert gh.graphql("query { viewer { login } }", {"a": 1}) == {"viewer": {"login": "x"}}
+    assert api.requests[0]["body"] == {"query": "query { viewer { login } }", "variables": {"a": 1}}
+
+
+def test_graphql_errors_in_a_200_reply_are_raised(api, gh):
+    errors = [{"message": "Resource not accessible"}, {"message": "and another"}]
+    api.on("POST /graphql", Reply(body={"data": None, "errors": errors}))
+    with pytest.raises(github.GitHubError, match="Resource not accessible; and another"):
+        gh.graphql("mutation { x }", {})

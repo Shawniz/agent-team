@@ -11,10 +11,14 @@ SHA (nobody acts on them after an approval, so the owner sees them before mergin
 when there are none. Otherwise it prints NOT READY and each problem, and exits 1.
 
 The handoff is a PR comment that @mentions the repo owner, plus a banner on this Mac. It is
-posted once per head SHA: its first line is a hidden marker naming the SHA, and a re-run on
-the same SHA posts nothing. --owner-decision restates escalations the owner already answered,
-with links (default: none); an unanswered one is escalated, not handed off. <pr> is a
-number (in the origin remote's repo) or owner/name#number.
+posted once per head SHA: its first line is a hidden marker naming the SHA, its text names
+the head too, and a re-run on the same SHA posts nothing. A handoff for an older head is
+hidden as outdated (`hide`): collapsed through GraphQL's minimizeComment (OUTDATED), and its
+text starts with **Outdated:** under a renamed marker, so it is no longer a handoff. Each
+handoff run hides the lead's handoffs for other SHAs; `agt watch` does when a head moves.
+--owner-decision restates escalations the owner already answered, with links (default:
+none); an unanswered one is escalated, not handed off. <pr> is a number (in the origin
+remote's repo) or owner/name#number.
 Run it as the lead: `agt as lead -- agt handoff <pr>`.
 """
 
@@ -25,13 +29,19 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from agt import github, gitutil, notify
+from agt import apps, github, gitutil, notify
 from agt.errors import AgtError
 from agt.pr_issue import closing_refs
 
 VERDICT = "Review of "
 UPDATE = re.compile(r"^update of [0-9a-f]+, ")  # an update review's verdict starts so
 MARKER = "<!-- agt:handoff {sha} -->"
+HANDOFF = re.compile(r"<!-- agt:handoff ([0-9a-f]+) -->\n")  # a handoff's first line
+OUTDATED = "<!-- agt:handoff-outdated {sha} -->"
+MINIMIZE = (
+    "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED})"
+    " { minimizedComment { isMinimized } } }"
+)
 PASSING = {"success", "neutral", "skipped"}  # conclusions GitHub counts as passing
 SECTION = re.compile(r"^\s*(?:#{1,6}\s+(.+?)|\*\*([^*]+?)\*\*.*?)\s*$")  # heading or **Label:**
 CRITERION = re.compile(r"^\s*[-*]\s+\[([ xX])\]\s+(.+?)\s*$")
@@ -62,6 +72,7 @@ class Summary:
     criteria: list[tuple[bool, str]] = field(default_factory=list)
     suggestions: list[tuple[str, str, str]] = field(default_factory=list)  # path, link, text
     handed_off: str | None = None  # link to an earlier handoff of this SHA
+    outdated: list[dict] = field(default_factory=list)  # unhidden handoffs of other SHAs
     base_failed: dict[str, str] = field(default_factory=dict)  # failed checks on the base
 
     def problems(self) -> list[str]:
@@ -197,6 +208,7 @@ def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
         criteria=criteria(body),
         suggestions=suggestions(gh.paginate(f"/repos/{repo}/pulls/{number}/comments"), sha),
         handed_off=earlier[0] if earlier else None,
+        outdated=outdated(comments, sha),
         base_failed=failed(
             gh.get(f"/repos/{repo}/commits/{base}/check-runs?per_page=100")["check_runs"]
         ),
@@ -215,7 +227,8 @@ def comment(s: Summary, owner_decision: str) -> str:
         open_ = "- **Open suggestions:** none"
     return (
         f"{MARKER.format(sha=s.sha)}\n"
-        f"@{s.repo.split('/')[0]} **Ready for your merge decision:** [{s.title}]({s.url})\n\n"
+        f"@{s.repo.split('/')[0]} **Ready for your merge decision:** [{s.title}]({s.url})"
+        f" at head `{s.sha}`\n\n"
         f"- **Closes:** {', '.join(s.issues)}\n"
         f"- **Review:** {s.verdict} SHA reviewed: `{s.sha}`. Rounds taken: {s.rounds}.\n"
         f"- **Required checks:**\n{checks}\n"
@@ -225,12 +238,43 @@ def comment(s: Summary, owner_decision: str) -> str:
     )
 
 
+def outdated(comments: list[dict], sha: str) -> list[dict]:
+    """The handoffs of a SHA other than `sha` that aren't hidden yet."""
+    return [c for c in comments if (m := HANDOFF.match(c["body"])) and m.group(1) != sha]
+
+
+def hide(gh: github.GitHub, repo: str, c: dict, sha: str) -> None:
+    """Collapse handoff `c` as outdated (GitHub shows it so), then say so at its top. Its
+    marker is renamed, so it no longer counts as a handoff and is not hidden again."""
+    old = HANDOFF.match(c["body"]).group(1)
+    gh.graphql(MINIMIZE, {"id": c["node_id"]})
+    note = (
+        f"{OUTDATED.format(sha=old)}\n**Outdated:** this handoff was for `{old}`; the head is"
+        f" now `{sha}`. Don't merge on it: wait for a handoff of the new head.\n\n"
+    )
+    body = note + c["body"].split("\n", 1)[1]
+    gh.patch(f"/repos/{repo}/issues/comments/{c['id']}", {"body": body})
+
+
+def hide_outdated(gh: github.GitHub, repo: str, number: int, sha: str, lead: str) -> None:
+    """Hide the lead's handoffs on PR `number` for heads other than `sha`."""
+    comments = gh.paginate(f"/repos/{repo}/issues/{number}/comments")
+    _hide(gh, repo, outdated(comments, sha), sha, lead)
+
+
+def _hide(gh: github.GitHub, repo: str, handoffs: list[dict], sha: str, lead: str) -> None:
+    for c in handoffs:
+        if c["user"]["login"] == lead:  # only the lead's are handoffs (and its to edit)
+            hide(gh, repo, c, sha)
+
+
 def handoff(
     gh: github.GitHub,
     repo: str,
     number: int,
     owner_decision: str = "none",
     *,
+    lead: str,
     banner: Callable[[str, str], None] = notify.banner,
 ) -> int:
     if not owner_decision.strip():
@@ -241,6 +285,7 @@ def handoff(
         for problem in problems:
             print(f"- {problem}")
         return 1
+    _hide(gh, repo, s.outdated, s.sha, lead)
     if s.handed_off:
         print(f"HANDED OFF: {repo}#{number} at {s.sha} (already)")
         print(s.handed_off)
@@ -265,4 +310,5 @@ def main(argv: list[str], prog: str = "agt handoff") -> int:
     )
     args = parser.parse_args(argv)
     repo, number = gitutil.issue_ref(args.pr, what="pr")
-    return handoff(github.GitHub(github.token()), repo, number, args.owner_decision)
+    gh = github.GitHub(github.token())
+    return handoff(gh, repo, number, args.owner_decision, lead=apps.bot_login("lead"))

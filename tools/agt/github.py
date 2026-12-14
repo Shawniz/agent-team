@@ -114,6 +114,14 @@ class GitHub:
     def delete(self, path: str) -> object:
         return self.request("DELETE", path).data
 
+    def graphql(self, query: str, variables: dict) -> object:
+        """The `data` of a GraphQL query; its errors (sent with a 200) raise GitHubError."""
+        reply = self.post("/graphql", {"query": query, "variables": variables})
+        if errors := reply.get("errors"):
+            messages = "; ".join(e["message"] for e in errors)
+            raise GitHubError(f"GitHub GraphQL: {messages}", 200)
+        return reply["data"]
+
     def paginate(self, path: str) -> list:
         """All items of a list endpoint, following Link rel="next"."""
         url: str | None = f"{path}{'&' if '?' in path else '?'}per_page=100"
