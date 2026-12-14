@@ -94,3 +94,13 @@ def test_a_pr_never_reviewed_needs_a_full_review(api, gh, repo, branch, capsys):
     serve(api, merge_main(repo, wt), [])
     assert pr_update.run(gh, "o/r", 9) == 1
     assert "FULL REVIEW: #9 has no earlier review" in capsys.readouterr().out
+
+
+def test_it_uses_origin_base_as_it_is_without_fetching(api, gh, repo, branch, capsys):
+    # in the reviewer's sandbox a fetch can't write FETCH_HEAD; agt launch fetched the base
+    wt, approved = branch
+    head = merge_main(repo, wt)
+    repo.git("remote", "set-url", "origin", str(repo.root / "unreachable.git"))
+    serve(api, head, [f"Review of {approved}: approve, 0 blocking, 0 suggestions (round 1 of 2)."])
+    assert pr_update.run(gh, "o/r", 9) == 0
+    assert capsys.readouterr().out.startswith("UPDATE:")

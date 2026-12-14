@@ -11,7 +11,9 @@ gh as the engineer's bot). `resume`, `pr-feedback` and `update` (the PR conflict
 base) restart the issue's claimed engineer in its existing branch and worktree. Commits in
 the session are the engineer bot's.
 
-Reviewer: checks out the PR's head SHA, detached, in a worktree `<main>-review-<N>`
+Reviewer: fetches the PR's head and its base branch (so `origin/<base>` is current for
+`agt pr-update`: the sandbox can't write the worktree's git data, so the session can't fetch),
+checks out the head SHA, detached, in a worktree `<main>-review-<N>`
 (reused and moved on a re-review) and starts `codex exec "$review-pr <N>"` there in the
 background, in Codex's workspace-write sandbox with network (writes outside the worktree
 and temp folders are refused by the OS). One reviewer per PR at a time; no other limit.
@@ -307,7 +309,8 @@ def reviewer(
         print(f"NOT NEEDED: #{number} at {sha[:7]} is already reviewed (`--again` to redo it)")
         return 0
     main = str(gitutil.main_checkout())
-    gitutil.git("-C", main, "fetch", "-q", "origin", f"pull/{number}/head")
+    base = pr["base"]["ref"]  # current for `agt pr-update`, which can't fetch in the sandbox
+    gitutil.git("-C", main, "fetch", "-q", "origin", f"pull/{number}/head", base)
     path = review_worktree(number)
     if path.is_dir():
         gitutil.git("-C", str(path), "checkout", "-q", "--detach", sha)
