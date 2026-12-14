@@ -9,6 +9,10 @@ a merge whose other parents are already in the base branch: the engineer brought
 in (`work-issue` update mode) and changed nothing else. It prints the merges, to review
 with `git show --remerge-diff`, and the approved review's round, which an update keeps;
 exit 0. Anything else needs a FULL REVIEW (exit 1), with the reason.
+
+It doesn't fetch: it takes `origin/<base>` as it is. `agt launch reviewer` fetched the base
+before the session started (the reviewer's sandbox can't write the worktree's git data, so a
+fetch there fails). Run by hand outside a review session, `git fetch` first.
 """
 
 from __future__ import annotations
@@ -65,7 +69,6 @@ def run(gh: github.GitHub, repo: str, number: int) -> int:
     if verdict != "approve":
         print(f"FULL REVIEW: the last review of #{number} requested changes ({approved[:7]})")
         return 1
-    gitutil.git("fetch", "-q", "origin", base)
     merges = merges_only(approved, head, f"origin/{base}")
     if merges is None:
         besides = f"besides merging origin/{base}"

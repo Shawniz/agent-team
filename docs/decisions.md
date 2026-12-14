@@ -8,6 +8,14 @@ In a sandbox run, 3 of 4 engineer PRs opened without `Closes #<N>`: work-issue g
 parenthetical before the section list, which engineers followed. `pr-checks / pr-issue` caught
 each one and the lead sent it back. Now `Closes #<N>` is the body's first line, and the engineer
 runs `agt pr-issue <PR>` right after opening and fixes the body before waiting for CI.
+## The reviewer's launch fetches the base, not `agt pr-update`
+
+In a live run `agt pr-update` failed inside Codex's workspace-write sandbox: a worktree's git
+data lives in the main checkout's `.git/worktrees/<name>/`, outside the writable area, so
+`git fetch` couldn't write `FETCH_HEAD`, and reviewers cloned the repo into /tmp instead.
+`agt launch reviewer`, which runs outside the sandbox, now fetches the PR's base with its head,
+and `agt pr-update` uses `origin/<base>` as it is. Not chosen: widening the sandbox's writable
+roots to the main checkout's `.git` (lets the reviewer rewrite any ref or worktree).
 
 ## A red base branch: fix first, hold handoffs
 
