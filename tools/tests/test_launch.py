@@ -284,7 +284,7 @@ VERDICTS = "GET /repos/o/r/issues/12/comments?per_page=100"
 
 
 def open_pr(api, sha, verdicts=()):
-    api.on(PR, Reply(body={"state": "open", "head": {"sha": sha}}))
+    api.on(PR, Reply(body={"state": "open", "head": {"sha": sha}, "base": {"ref": "main"}}))
     api.on(
         VERDICTS, Reply(body=[{"body": f"Review of {v}: approve, 0 blocking"} for v in verdicts])
     )
@@ -324,6 +324,19 @@ def test_reviewer_runs_codex_on_the_pr_head_in_its_own_worktree(api, gh, repo, c
         "codex",
     )
     assert f"LAUNCHED: reviewer on #12 at {sha[:7]}" in capsys.readouterr().out
+
+
+def test_reviewer_launch_fetches_the_base_for_agt_pr_update(api, gh, repo):
+    # the session's sandbox can't write the worktree's git data, so it can't fetch itself
+    sha = push_pr_head(repo)
+    elsewhere = repo.add_worktree("elsewhere")
+    repo.commit("base.txt", "base\n", cwd=elsewhere)
+    repo.git("push", "-q", "origin", "elsewhere:main", cwd=elsewhere)
+    repo.git("update-ref", "refs/remotes/origin/main", "main")  # this checkout's is stale
+    base = repo.git("rev-parse", "HEAD", cwd=elsewhere)
+    open_pr(api, sha)
+    assert review(gh, Starter()) == 0
+    assert repo.git("rev-parse", "origin/main", cwd=repo.root / "proj-review-12") == base
 
 
 def test_a_re_review_moves_the_worktree_to_the_new_head(api, gh, repo):
