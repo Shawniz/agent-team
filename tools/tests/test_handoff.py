@@ -369,6 +369,13 @@ def test_a_red_base_branch_holds_the_handoff(api, gh):
     assert "main is red (ci: failure): fix it before handing off" in s.problems()
 
 
+@pytest.mark.parametrize("label", ["needs-owner", "needs-owner-merge"])
+def test_an_open_escalation_holds_the_handoff(api, gh, label):
+    serve(api, the_pr=pr(labels=[{"name": label}]))
+    s = handoff.gather(gh, "o/r", 9)
+    assert f"waiting on the owner ({label}): answer it before handing off" in s.problems()
+
+
 def test_an_update_after_approval_is_not_counted_as_a_round(api, gh):
     serve(
         api,

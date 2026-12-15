@@ -8,7 +8,8 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
     needs-triage    an open issue labelled needs-triage
     ready           an open issue labelled ready with no in-progress:* claim
     to-lead         an engineer-bot comment starting with **To the lead**
-    owner-answered  the owner commented on a needs-owner item, or removed its label
+    owner-answered  the owner commented on a needs-owner or needs-owner-merge item, or
+                    removed its label
     owner-feedback  the owner commented on a PR (outside needs-owner), or reviewed it (a
                     review-thread reply is a review); not a bare approval
     pr-closed       a PR was merged or closed (data: merged); its review worktree is removed
@@ -24,8 +25,9 @@ bot. Each change becomes an event in the repo's queue (`agt events`):
                     mergeable is false), once per head SHA; GitHub may need a poll or two
                     to work it out after the base moves
     capacity        an engineer slot is free (fewer live sessions than team.maxEngineers,
-                    not paused) and ready issues are unclaimed (data: ready); once until the
-                    next launch. A slot frees when a session ends, usually as its PR opens.
+                    not paused) and ready issues are launchable: unclaimed, not needs-owner,
+                    no open blocker (data: ready); once until the next launch. A slot
+                    frees when a session ends, usually as its PR opens.
 
 The first run looks at open issues and PRs only; after that each poll asks GitHub only for
 issues and comments updated since the last one (a cursor saved in the state folder, with
@@ -50,6 +52,7 @@ from urllib.parse import quote
 from agt import apps, config, events, github, gitutil, handoff, launch, revive, state, wake
 from agt.claim import PREFIX as CLAIM_PREFIX
 from agt.errors import AgtError
+from agt.escalate import LABELS
 
 TO_LEAD = "**To the lead**"
 CURSOR = "watch.json"
@@ -57,6 +60,7 @@ ETAGS = "etags.json"
 DAY = 24 * 3600
 PRUNE_EVERY = 3600
 RENEW_BEFORE = timedelta(minutes=10)
+ESCALATED = set(LABELS)
 
 
 def _iso(t: float) -> str:
@@ -65,6 +69,16 @@ def _iso(t: float) -> str:
 
 def _labels(item: dict) -> set[str]:
     return {lab["name"].lower() for lab in item["labels"]}
+
+
+def launchable(issue: dict) -> bool:
+    """An unclaimed issue `agt launch engineer` won't refuse: not escalated, no open blocker."""
+    labels = _labels(issue)
+    return (
+        not any(x.startswith(CLAIM_PREFIX) for x in labels)
+        and "needs-owner" not in labels
+        and not issue.get("issue_dependencies_summary", {}).get("blocked_by")  # open only
+    )
 
 
 class Watcher:
@@ -176,18 +190,18 @@ class Watcher:
         ready = [
             i["number"]
             for i in self.gh.paginate(f"/repos/{self.repo}/issues?state=open&labels=ready")
-            if "pull_request" not in i and not any(x.startswith(CLAIM_PREFIX) for x in _labels(i))
+            if "pull_request" not in i and launchable(i)
         ]
         if ready:
             data = {"free": free, "ready": ready}
             self._add("capacity", f"capacity:{launched}", ready[0], data)
 
     def _owner_removed_label(self, n: int) -> bool:
-        """True if the owner, not the lead applying an answer, last removed `needs-owner`."""
+        """True if the owner, not the lead applying an answer, last removed an escalation label."""
         removals = [
             e
             for e in self.gh.paginate(f"/repos/{self.repo}/issues/{n}/events")
-            if e.get("event") == "unlabeled" and e.get("label", {}).get("name") == "needs-owner"
+            if e.get("event") == "unlabeled" and e.get("label", {}).get("name") in ESCALATED
         ]
         return bool(removals) and removals[-1]["actor"]["login"] == self.owner
 
@@ -202,7 +216,7 @@ class Watcher:
                 if self._add("pr-closed", f"pr-closed:{n}", n, {**data, "merged": merged}):
                     self.closed(n)
             return
-        if "needs-owner" in labels:
+        if ESCALATED & set(labels):
             needs_owner.add(n)
         elif n in needs_owner:
             needs_owner.discard(n)

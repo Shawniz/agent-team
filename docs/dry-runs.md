@@ -356,3 +356,37 @@ and 16 (duplicate reviewer launch; stale queued launches). 14 and 15 were fixed 
 Since then: 8 and 16 fixed in #51, 3 and 10 in #52, 4 in #53, 1 in #54, 17 and 18 in the
 PR after the #32 trace (#55). 2 fixed in #62. 19 fixed in #56, 21 and 23 in #59, 22 in #60, 24 in #58; 20 left as is. Auto-merge for routine work stays a
 follow-up (run 1).
+
+## Issues #40-#43 on 0.1.12: three engineers in parallel
+
+Phase 9's first live run: `team.maxEngineers = 3` (sandbox #38). The owner filed #40-#43,
+with #43 blocked by #42 on GitHub. The lead triaged all four, launched three engineers, and
+filed #47 (blocked by #40) from a PR's follow-ups. PRs #44, #45, #46, #48 and #49 merged.
+
+- Three engineers ran at once; `capacity` filled each slot freed by an opening PR.
+- #43 waited, BLOCKED, until #42 closed, then launched on the next `capacity`.
+- Each merge left the other PRs conflicting on the same files: `pr-conflict` sent them back
+  in `update` mode three times. Each was resolved by keeping both changes, and the
+  reviewer's update review kept round 1, even after two merges since the approval.
+- The reviewer caught a weakened test on #49; round 2 approved.
+- `main-red` wasn't exercised: `main` stayed green.
+
+Result: **passed**, with gaps 25-30.
+
+### Gaps
+
+25. **`agt pr-update` couldn't fetch in the reviewer's sandbox.** A worktree's git data is in
+    the main checkout's `.git`, outside Codex's writable area; reviewers cloned into /tmp
+    instead. Fix (#71): `agt launch reviewer` fetches the base.
+26. **`Closes #N` left out.** Three of four PRs opened without it; `pr-checks / pr-issue`
+    caught each. Fix (#72): it is the body's first line, checked with `agt pr-issue` before CI.
+27. **`agt handoff` refused update approvals** (`update of <sha>, approve, ...`). Fix (#69).
+28. **A handoff for an older head looked current.** #44 was merged on a head never handed
+    off. Fix (#73): `agt watch` hides handoffs whose head moved, as outdated.
+29. **A merge-only escalation froze the PR.** The lead escalated #45 because of gap 27; the
+    decision was only about the merge, but `needs-owner` stopped the review of its conflict
+    update until the owner removed the label. Fix: `agt escalate --merge-only`
+    (`needs-owner-merge`), which `agt launch` doesn't refuse.
+30. **`capacity` counted issues launch would refuse.** Blocked #43 kept the event coming,
+    and each one woke the lead for nothing. Fix: `capacity` counts only issues with no open
+    blocker and no `needs-owner`.
