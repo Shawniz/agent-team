@@ -456,3 +456,9 @@ def test_finished_for_codex_is_its_last_message_file(tmp_path):
     assert not launch.finished(entry)
     launch.last_message(tmp_path / "r.log").write_text("Changes requested.")
     assert launch.finished(entry)
+
+
+def test_a_merge_only_escalation_is_no_freeze():
+    """Only the merge waits on the owner; reviews and updates go on (sandbox run, gap 29)."""
+    item = {"labels": [{"name": "needs-owner-merge"}]}
+    assert launch.waiting_on_owner(item, 12) is False

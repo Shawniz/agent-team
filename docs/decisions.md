@@ -2,6 +2,20 @@
 
 Newest first. Each entry: date, decision or VERIFY result, and why.
 
+## A merge-only escalation; capacity counts only launchable issues
+
+Sandbox run on 0.1.12, gaps 29 and 30 (`docs/dry-runs.md`).
+- Gap 29: the lead escalated PR #45 only for the merge (a tool bug held its handoff), but
+  `needs-owner` also stopped the reviewer from reviewing the PR's conflict update. Now
+  `agt escalate --merge-only` adds `needs-owner-merge`: `agt launch` allows it, `agt handoff`
+  refuses a PR with either label, and `agt watch` reports the owner's answer to either.
+  Not chosen: a launch that ignores `needs-owner` on update reviews (the same label would
+  then mean two things).
+- Gap 30: `capacity` listed every unclaimed `ready` issue, including ones `agt launch`
+  refuses, so a blocked issue woke the lead each time a slot freed. It now leaves out
+  `needs-owner` and issues with an open blocker (`issue_dependencies_summary.blocked_by`,
+  which counts open blockers only, as `agt launch` reads it).
+
 ## A handoff for an older head is hidden as outdated
 
 A handoff stayed on the PR after its head moved, looking current: PR #44 was merged on a

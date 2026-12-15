@@ -29,7 +29,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from agt import apps, github, gitutil, notify
+from agt import apps, escalate, github, gitutil, notify
 from agt.errors import AgtError
 from agt.pr_issue import closing_refs
 
@@ -74,6 +74,7 @@ class Summary:
     handed_off: str | None = None  # link to an earlier handoff of this SHA
     outdated: list[dict] = field(default_factory=list)  # unhidden handoffs of other SHAs
     base_failed: dict[str, str] = field(default_factory=dict)  # failed checks on the base
+    escalated: list[str] = field(default_factory=list)  # needs-owner labels on the PR
 
     def problems(self) -> list[str]:
         found = []
@@ -84,6 +85,10 @@ class Summary:
         if self.base_failed:
             failed = ", ".join(f"{n}: {c}" for n, c in self.base_failed.items())
             found.append(f"{self.base} is red ({failed}): fix it before handing off")
+        found += [
+            f"waiting on the owner ({label}): answer it before handing off"
+            for label in self.escalated
+        ]
         if not self.issues:
             found.append("the PR links no issue it closes")
         if not self.approved:
@@ -212,6 +217,7 @@ def gather(gh: github.GitHub, repo: str, number: int) -> Summary:
         base_failed=failed(
             gh.get(f"/repos/{repo}/commits/{base}/check-runs?per_page=100")["check_runs"]
         ),
+        escalated=[x["name"] for x in pr.get("labels", []) if x["name"] in escalate.LABELS],
     )
 
 

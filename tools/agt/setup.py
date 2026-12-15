@@ -34,6 +34,7 @@ LABELS = [
     ("ready", "0e8a16", "Passes issue-lint; can be built"),
     ("agent-filed", "c5def5", "Filed by an agent"),
     ("needs-owner", "b60205", "Waiting for the owner's decision"),
+    ("needs-owner-merge", "d4c5f9", "Only the merge waits for the owner's decision"),
 ]
 # (path in the project, template under agt/templates, overwrite if different)
 FILES = [

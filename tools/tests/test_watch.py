@@ -203,6 +203,16 @@ def test_needs_owner_removed_by_the_lead_is_not_a_second_answer(api, make):
     assert w.cursor["needs_owner"] == []
 
 
+def test_a_merge_only_escalation_is_answered_the_same_way(api, make):
+    w = first_poll(api, make, issue(4, "needs-owner-merge", pr=True))
+    assert w.cursor["needs_owner"] == [4]
+    api.on(since("issues", T0), Reply(body=[issue(4, updated=T1, pr=True)]))
+    api.on(comments_since(T0), Reply(body=[]))
+    api.on(EVENTS_4, Reply(body=[unlabeled("o", name="needs-owner-merge")]))
+    w.poll()
+    assert kinds() == [("owner-answered", 4)]
+
+
 def test_closing_a_needs_owner_item_is_not_an_answer(api, make):
     w = first_poll(api, make, issue(4, "needs-owner"))
     api.on(since("issues", T0), Reply(body=[issue(4, "needs-owner", updated=T1, state="closed")]))
@@ -595,6 +605,16 @@ def test_a_free_engineer_slot_with_ready_work_waiting_is_an_event(api, make):
     poll_with_slots(api, make, (1, 3), ready)
     got = [(e["kind"], e["key"], e["data"]["ready"]) for e in events.Queue("o/r").pending()]
     assert ("capacity", "capacity:3", [5, 8]) in got
+
+
+def test_capacity_leaves_out_blocked_or_escalated_issues(api, make):
+    """Launch refuses both, so they'd only wake the lead for nothing (sandbox run, gap 30)."""
+    blocked = issue(6, "ready") | {"issue_dependencies_summary": {"blocked_by": 1}}
+    unblocked = issue(8, "ready") | {"issue_dependencies_summary": {"blocked_by": 0}}
+    ready = [issue(5, "ready", "needs-owner"), blocked, unblocked]
+    poll_with_slots(api, make, (1, 3), ready)
+    got = [(e["kind"], e["data"]["ready"]) for e in events.Queue("o/r").pending()]
+    assert got == [("capacity", [8])]
 
 
 def test_capacity_is_raised_once_until_the_next_launch(api, make):

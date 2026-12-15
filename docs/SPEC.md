@@ -140,7 +140,7 @@ Port everything in `tools/legacy/` with the same behaviour and exit codes. The l
 | `agt launch engineer <issue>` / `agt launch reviewer <pr>` | The launcher (7.3); new work on an issue GitHub marks blocked by an open issue is refused (BLOCKED) |
 | `agt pause` / `agt resume` | Stop / allow new launches (a flag file; `watch` and `launch` respect it) |
 | `agt ask-lead <issue-or-pr> --body-file F` | Post an engineer's comment for the lead, starting with the marker `agt watch` wakes the lead for (7.1) |
-| `agt escalate <issue-or-pr> --decision ... --options ... --recommend ...` | Add `needs-owner` and a structured comment; print a terminal notice if interactive |
+| `agt escalate <issue-or-pr> --decision ... --options ... --recommend ... [--merge-only]` | Add `needs-owner` (or, when only the merge waits, `needs-owner-merge`) and a structured comment; print a terminal notice if interactive |
 | `agt handoff <pr>` | Post the merge-ready summary (section 8) and notify the owner |
 | `agt pr-update <pr>` | Exit 0 if the PR's head only merges its base in since the reviewer's last approval (an update: the reviewer checks the resolution, same round); else 1, a full review |
 | `agt install` | Link `team/skills/*` from the installed agt's release (a checkout at its tag) into the user's Claude and Codex skill folders (**VERIFY** current folders) and install `wt.sh` sourcing instructions; `--source` links a working checkout |
@@ -195,7 +195,7 @@ Handbook: principles only (small PRs; issue precision; tests prove criteria; no 
 ## 7. Orchestration
 
 ### 7.1 Watcher (`agt watch`)
-Polls every `watch.interval` seconds, ETag-conditional. Watches: issues labelled `needs-triage`; `ready` issues without a claim; PRs needing review (new SHA without a review on it); submitted reviews; completed check suites; open PRs that conflict with their base (`pr-conflict`, once per head SHA); a free engineer slot while ready issues are unclaimed (`capacity`); failed checks on the default branch's head (`main-red`, once per red spell; `main-green` when it passes again); a PR head that moved (no event: the lead's handoffs for an older head are hidden as outdated, section 8); `needs-owner` items the owner has answered (comment by the owner or label removed); the owner's comments and reviews on a PR. Writes each change as a JSON event to a local queue (`~/.local/state/agt/<repo>/events/`), dedupes, and wakes the lead only when the queue is non-empty (**VERIFY** the best way to run a headless Claude session with a skill). State survives restarts and laptop sleep; on wake it catches up rather than replaying everything.
+Polls every `watch.interval` seconds, ETag-conditional. Watches: issues labelled `needs-triage`; `ready` issues without a claim; PRs needing review (new SHA without a review on it); submitted reviews; completed check suites; open PRs that conflict with their base (`pr-conflict`, once per head SHA); a free engineer slot while ready issues are launchable: unclaimed, not `needs-owner`, no open blocker (`capacity`); failed checks on the default branch's head (`main-red`, once per red spell; `main-green` when it passes again); a PR head that moved (no event: the lead's handoffs for an older head are hidden as outdated, section 8); `needs-owner` and `needs-owner-merge` items the owner has answered (comment by the owner or label removed); the owner's comments and reviews on a PR. Writes each change as a JSON event to a local queue (`~/.local/state/agt/<repo>/events/`), dedupes, and wakes the lead only when the queue is non-empty (**VERIFY** the best way to run a headless Claude session with a skill). State survives restarts and laptop sleep; on wake it catches up rather than replaying everything.
 
 ### 7.2 Claim lock
 `agt claim` adds `in-progress:<engineer>` to the issue (fails if any `in-progress:*` exists). `agt release` removes it when the PR merges/closes or work is abandoned. **VERIFY** whether issues can be assigned to an App's bot user; labels are the default either way.
@@ -204,7 +204,7 @@ Polls every `watch.interval` seconds, ETag-conditional. Watches: issues labelled
 `agt launch engineer <issue>`: claim, create the worktree (`wt` logic), start Claude headless with `/work-issue <N>` under the engineer identity, log the launch. `agt launch reviewer <pr>`: fetch the PR's head and base branch (the sandboxed session can't fetch, so `agt pr-update` uses the base as fetched here), then start Codex headless with the `review-pr` skill under the reviewer identity. **VERIFY** current headless flags for both CLIs. Launches log to `~/.local/state/agt/<repo>/launches.log`. A launch refused because the issue's or PR's session is still running is queued, and `agt watch` starts it when that session ends. On wake after sleep, detect sessions that died mid-work (claimed issue, worktree exists, no live process) and resume them with `wt-resume` + `/work-issue <N> resume`.
 
 ### 7.4 Limits
-Max `team.maxEngineers` concurrent engineers (start: 1). Max `team.maxIssuesPerDay` issues filed by the lead. Only `ready` issues are launched, and nothing labelled `needs-owner` (engineer: the issue; reviewer: the PR). A reviewer isn't launched for a head SHA already reviewed or being reviewed, unless the lead asks again (`--again`, after overruling a finding). `agt pause` stops new launches immediately. A slot frees when an engineer session ends, usually as its PR opens; `agt watch` raises `capacity` when one is free and ready issues are unclaimed, so the lead fills it without waiting for a merge.
+Max `team.maxEngineers` concurrent engineers (start: 1). Max `team.maxIssuesPerDay` issues filed by the lead. Only `ready` issues are launched, and nothing labelled `needs-owner` (engineer: the issue; reviewer: the PR). `needs-owner-merge` holds only the handoff: an update and its review go on. A reviewer isn't launched for a head SHA already reviewed or being reviewed, unless the lead asks again (`--again`, after overruling a finding). `agt pause` stops new launches immediately. A slot frees when an engineer session ends, usually as its PR opens; `agt watch` raises `capacity` when one is free and ready issues are unclaimed, so the lead fills it without waiting for a merge.
 
 ## 8. Merge handoff
 
@@ -215,7 +215,7 @@ When the reviewer approves the current SHA and required checks pass, the lead ru
 - Required checks: status of each
 - Acceptance criteria: ticked, with covering tests (from the PR body)
 - The reviewer's suggestions on that SHA, with links (or "none"): the owner replies on one to have it done
-- Owner decisions already answered for this work, with links (or "none"); an open one is escalated, not handed off
+- Owner decisions already answered for this work, with links (or "none"); an open one is escalated, not handed off (`agt handoff` refuses a PR labelled `needs-owner` or `needs-owner-merge`)
 
 The handoff names the head SHA it is for. Once the head moves past it (an update, a fix), it no longer applies: `agt watch` (and the next `agt handoff`) hides it as outdated, collapsed by GitHub and marked **Outdated:** in its text, so the owner never merges on a handoff of an older head.
 
@@ -223,7 +223,7 @@ No handoff while a check is failing on the default branch: changes that passed o
 
 ## 9. GitHub configuration (`agt setup`)
 
-- **Labels:** `needs-triage`, `needs-info`, `ready`, `in-progress:<engineer>`, `agent-filed`, `needs-owner`.
+- **Labels:** `needs-triage`, `needs-info`, `ready`, `in-progress:<engineer>`, `agent-filed`, `needs-owner`, `needs-owner-merge`.
 - **Issue templates:** bug and feature forms, blank issues off.
 - **Workflows** (project stubs calling this repo's reusable workflows, pinned to the project's version):
   - `issue-lint.yml`: on issue opened/edited, run `issue-lint`; set or remove `ready`.

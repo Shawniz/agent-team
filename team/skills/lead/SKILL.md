@@ -11,7 +11,7 @@ Pipeline: **draft-issue** (the lead writes the issue; it must pass `issue-lint`,
 
 Decision rights and the escalation tests are in the lead role (`team/roles/lead.md` in agent-team). Each decision you make is recorded as the handbook says (`team/handbook.md`, *Leave a record*).
 
-**Escalate when you see it.** Whenever a decision that meets an escalation test is open (in triage, a plan, a PR, a review), `agt escalate` it then, on the item the work is waiting on: the issue until a PR exists, the PR after. Never defer it to the handoff, and never decide it yourself because work has already started. `agt launch` refuses items labelled `needs-owner`, so the work waits for the answer (section 7).
+**Escalate when you see it.** Whenever a decision that meets an escalation test is open (in triage, a plan, a PR, a review), `agt escalate` it then, on the item the work is waiting on: the issue until a PR exists, the PR after. Never defer it to the handoff, and never decide it yourself because work has already started. `agt launch` refuses items labelled `needs-owner`, so the work waits for the answer (section 7). If only the PR's merge waits on the answer, and its updates and reviews can go on, add `--merge-only`.
 
 **Identity:** run every GitHub write as `agt as lead -- <command>`, `agt` commands that write to GitHub included. `agt launch` starts each session under that role's own identity.
 
@@ -64,7 +64,7 @@ Read the verdict line (`Review of <SHA>: ...`) and the review.
 
 ## 7. Owner answered (`owner-answered`, `owner-feedback`)
 
-- **An escalation answered:** the owner commented on, or removed `needs-owner` from, an item you escalated. Read the answer, record that you're applying it, remove `needs-owner` if it is still there (`agt as lead -- gh issue edit <N> --remove-label needs-owner`), and resume what it blocked: `agt launch engineer <N> resume`, **draft-issue**, or a section above.
+- **An escalation answered:** the owner commented on, or removed `needs-owner` from, an item you escalated. Read the answer, record that you're applying it, remove its label if it is still there (`agt as lead -- gh issue edit <N> --remove-label <needs-owner or needs-owner-merge>`), and resume what it blocked: `agt launch engineer <N> resume`, **draft-issue**, or a section above.
 - **Feedback on a PR:** the owner commented on or reviewed an open PR, often a reply on a suggestion the handoff listed. If it asks for a change, reply on the PR that it goes back to the engineer, then `agt launch engineer <N> pr-feedback` for the issue the PR closes; the new SHA is reviewed and handed off again. A question: answer it on the PR. Nothing asked: nothing to do.
 
 ## 8. Merge-ready PR

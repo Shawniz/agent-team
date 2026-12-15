@@ -62,6 +62,18 @@ def test_posts_the_structured_comment_then_adds_needs_owner(api, gh, banners, ca
     )
 
 
+def test_a_merge_only_escalation_lets_the_work_go_on(api, gh, banners):
+    """Only the merge waits: launches don't refuse this label (sandbox run, gap 29)."""
+    ok(api)
+    assert run(gh, banners, merge_only=True) == 0
+    body = api.requests[0]["body"]["body"]
+    assert body.endswith(
+        "To answer, comment here or remove `needs-owner-merge`. Only the merge waits: work on"
+        " this goes on meanwhile."
+    )
+    assert api.requests[1]["body"] == {"labels": ["needs-owner-merge"]}
+
+
 def test_shows_a_banner_naming_the_item(api, gh, banners):
     ok(api)
     run(gh, banners)

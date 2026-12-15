@@ -1,12 +1,15 @@
 """escalate: hand a decision to the owner (SPEC 4.3, 5.2).
 
     agt escalate <issue-or-pr> --decision TEXT --options TEXT --options TEXT ...
-                 --recommend TEXT --test {1,2,3,4}
+                 --recommend TEXT --test {1,2,3,4} [--merge-only]
 
 Posts a structured comment that @mentions the repo owner, adds `needs-owner`, and shows a
-banner on this Mac. --test is the escalation test the decision meets (team/roles/lead.md).
+banner on this Mac. `agt launch` refuses a `needs-owner` item, so its work waits. With
+--merge-only the label is `needs-owner-merge` instead: only the PR's merge waits (`agt handoff`
+refuses either label), and updates and reviews go on. --test is the escalation test the
+decision meets (team/roles/lead.md).
 The comment starts with a hidden marker so the watcher can find it. The owner answers with a
-comment on the item, or by removing `needs-owner`. <issue-or-pr> is a number (in the origin
+comment on the item, or by removing the label. <issue-or-pr> is a number (in the origin
 remote's repo) or owner/name#number. Run it as the lead: `agt as lead -- agt escalate ...`.
 """
 
@@ -18,7 +21,9 @@ from collections.abc import Callable
 from agt import github, gitutil, notify
 from agt.errors import AgtError
 
-LABEL = "needs-owner"
+LABEL = "needs-owner"  # work on the item waits: `agt launch` refuses it
+MERGE_LABEL = "needs-owner-merge"  # only the merge waits; the work goes on
+LABELS = (LABEL, MERGE_LABEL)
 MARKER = "<!-- agt:escalation -->"
 TESTS = {
     1: "hard to undo",
@@ -28,7 +33,19 @@ TESTS = {
 }
 
 
-def comment(owner: str, decision: str, options: list[str], recommend: str, test: int) -> str:
+def comment(
+    owner: str,
+    decision: str,
+    options: list[str],
+    recommend: str,
+    test: int,
+    merge_only: bool = False,
+) -> str:
+    label, meanwhile = (
+        (MERGE_LABEL, "Only the merge waits: work on this goes on meanwhile.")
+        if merge_only
+        else (LABEL, "The team carries on with other work meanwhile.")
+    )
     listed = "\n".join(f"{i}. {opt}" for i, opt in enumerate(options, 1))
     return (
         f"{MARKER}\n"
@@ -36,8 +53,7 @@ def comment(owner: str, decision: str, options: list[str], recommend: str, test:
         f"**Decision:** {decision}\n\n"
         f"**Options:**\n{listed}\n\n"
         f"**Recommendation:** {recommend}\n\n"
-        f"To answer, comment here or remove `{LABEL}`. The team carries on with other work"
-        " meanwhile."
+        f"To answer, comment here or remove `{label}`. {meanwhile}"
     )
 
 
@@ -60,15 +76,18 @@ def escalate(
     recommend: str,
     test: int,
     *,
+    merge_only: bool = False,
     banner: Callable[[str, str], None] = notify.banner,
 ) -> int:
     _check(decision, options, recommend)
     owner = repo.split("/")[0]
     posted = gh.post(
         f"/repos/{repo}/issues/{number}/comments",
-        {"body": comment(owner, decision, options, recommend, test)},
+        {"body": comment(owner, decision, options, recommend, test, merge_only)},
     )
-    gh.post(f"/repos/{repo}/issues/{number}/labels", {"labels": [LABEL]})
+    gh.post(
+        f"/repos/{repo}/issues/{number}/labels", {"labels": [MERGE_LABEL if merge_only else LABEL]}
+    )
     print(f"ESCALATED: {repo}#{number} needs the owner: {decision}")
     print(posted["html_url"])
     try:
@@ -89,6 +108,11 @@ def main(argv: list[str], prog: str = "agt escalate") -> int:
     parser.add_argument(
         "--test", required=True, type=int, choices=sorted(TESTS), help="escalation test met"
     )
+    parser.add_argument(
+        "--merge-only",
+        action="store_true",
+        help=f"only the merge waits on the answer: label {MERGE_LABEL}, which launches allow",
+    )
     args = parser.parse_args(argv)
     repo, number = gitutil.issue_ref(args.item, what="item")
     return escalate(
@@ -99,4 +123,5 @@ def main(argv: list[str], prog: str = "agt escalate") -> int:
         args.options,
         args.recommend,
         args.test,
+        merge_only=args.merge_only,
     )
